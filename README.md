@@ -33,6 +33,7 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 - 54 African sovereign states, as a fixed ISO3 list.
 - **WDI**: 26 indicators covering growth, trade, demographics, labor, prices, health, education, infrastructure, and agriculture. Observations run from 1990 to the latest year WDI has published, with income classification history starting in 1987.
 - **Comtrade**: total goods trade (HS `TOTAL`) by partner, yearly from 1990. Recent years fill in as countries report, which can take two years or more.
+- **Comtrade by product**: the same trade split by HS chapter (2-digit product group), yearly from 2000. Before 2000, few African countries reported to Comtrade themselves.
 
 ## Marts
 
@@ -44,6 +45,8 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 | `dim_trade_area` | Comtrade area (M49 code): countries, World, customs unions, other areas | Comtrade |
 | `bridge_area_country` | Area × member country | Comtrade |
 | `fct_bilateral_trade` | Year × exporter × importer | Comtrade |
+| `dim_hs_chapter` | HS chapter, with its HS section | Comtrade products |
+| `fct_bilateral_product_trade` | Year × exporter × importer × HS chapter | Comtrade products |
 
 ## Key design decisions
 
@@ -78,6 +81,7 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 3. Go to Overview → Jobs and launch a run of each pipeline:
    - `wdi_refresh` builds WDI raw, staging and core, then the marts.
    - `comtrade_refresh` does the same for Comtrade. Run `wdi_refresh` first, since Comtrade reads the country list from WDI's staging layer.
+   - `comtrade_product_refresh` loads Comtrade trade by HS chapter and builds its marts. Run it after `comtrade_refresh`, which builds the area list it needs. It takes about 45 minutes, and pulls the last five complete years.
 
 To stop: 
 
@@ -91,13 +95,14 @@ After changing anything, run `docker compose up -d --build`.
 ### Optional
 
 - **Single asset:** Overview → Assets, select it, click Materialize selected. Use the graph view to see the full dependency chain.
-- **Schedules:** `wdi_refresh_schedule` and `comtrade_refresh_schedule` both run Mondays at 6am (Nairobi time) and start paused. Turn them on under Overview → Schedules after a manual run of each succeeds.
-- **Full Comtrade refresh:** `cd ingestion && uv run python -m comtrade.pipeline 1990 2025` re-pulls every year (74 API calls; the free key allows 500 a day).
+- **Schedules:** `wdi_refresh_schedule` and `comtrade_refresh_schedule` both run Mondays at 6am (Nairobi time). `comtrade_product_refresh_schedule` runs on the 1st of each month at 8am. All three start paused. Turn them on under Overview → Schedules after a manual run of each succeeds.
+- **Full Comtrade refresh:** `cd ingestion && uv run python -m comtrade.pipeline 1990 2025` re-pulls every year (74 API calls; the free key allows 500 a day). For products, run `uv run python -m comtrade.product_pipeline 2000 2025` from the same folder; it makes about 16 calls and takes about 9 minutes per year.
 - **Tests:** `uv run pytest` from the project root.
 - **Without Dagster:** with the databases running and `uv sync` done, run these in order:
 
   ```bash
   cd ingestion && uv run python -m wdi.pipeline && uv run python -m comtrade.pipeline
+  uv run python -m comtrade.product_pipeline  # about 45 minutes
   cd ../dbt-wed
   uv run dbt build --target dev --select tag:postgres
   uv run dbt build --target clickhouse --select tag:clickhouse
@@ -105,6 +110,5 @@ After changing anything, run `docker compose up -d --build`.
 
 ## Future directions
 
-- **Trade by product** (HS chapters) instead of totals only.
 - **Africa Visa Openness Index**, which needs semi-manual extraction from PDF reports.
 - **African transport network** (roads, air routes), modeled as an edge-list fact table.

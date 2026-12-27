@@ -18,7 +18,6 @@ TRADE_URL = f"{COMTRADE_BASE_URL}/data/v1/get/C/A/HS"
 HS_REFERENCE_URL = f"{COMTRADE_BASE_URL}/files/v1/app/reference/HS.json"
 
 MAX_RETRIES = 4
-BACKOFF_BASE_SECONDS = 2
 REQUEST_TIMEOUT = (10, 120)  # (connect, read) seconds.
 MAX_RECORDS = 100_000
 CALL_SPACING_SECONDS = 1.5
@@ -55,7 +54,8 @@ def _retry_wait(response, attempt: int) -> float:
         retry_after = response.headers.get("Retry-After", "")
         if retry_after.isdigit():
             return int(retry_after)
-    return BACKOFF_BASE_SECONDS ** attempt
+    # 15 s, 30 s, 60 s between the four attempts
+    return 15 * 2 ** (attempt - 1)
 
 
 def fetch_with_retry(url: str, params: dict | None = None, headers: dict | None = None) -> dict:

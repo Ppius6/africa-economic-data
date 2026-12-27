@@ -9,7 +9,18 @@ wdi_refresh_job = define_asset_job(
     selection=AssetSelection.groups("wdi"),
 )
 
+# The HS-chapter chain: the product raw tables and every model built from them.
+comtrade_product_assets = AssetSelection.assets(
+    "comtrade_product_raw", "comtrade_hs_raw"
+).downstream()
+
+# The all-products chain: the rest of the comtrade group.
 comtrade_refresh_job = define_asset_job(
     "comtrade_refresh",
-    selection=AssetSelection.groups("comtrade")
+    selection=AssetSelection.groups("comtrade") - comtrade_product_assets,
+)
+
+comtrade_product_refresh_job = define_asset_job(
+    "comtrade_product_refresh",
+    selection=comtrade_product_assets,
 )
