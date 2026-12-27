@@ -10,7 +10,7 @@ from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_as
 # Load environment variables from the project's .env file.
 load_dotenv(Path(__file__).parent.joinpath("../../.env").resolve())
 
-RELATIVE_PATH_TO_DBT_PROJECT = "../../dbt_project"
+RELATIVE_PATH_TO_DBT_PROJECT = "../../dbt-wed"
 
 # Find the dbt project containing the SQL models.
 dbt_project = DbtProject(

@@ -26,15 +26,18 @@ LABEL_MAP = {
     "High-income countries": "High income",
 }
 
+
 def build_ranges(df: pd.DataFrame) -> pd.DataFrame:
     df = df[df["Code"].isin(AFRICA_ISO3)].copy()
-    df = df.rename(columns={"Code": "country_code", "Year": "year", VALUE_COLUMN: "income_level_name"})
+    df = df.rename(columns={"Code": "country_code",
+                   "Year": "year", VALUE_COLUMN: "income_level_name"})
     df = df.dropna(subset=["income_level_name"])
 
     unmapped = set(df["income_level_name"].unique()) - set(LABEL_MAP.keys())
     if unmapped:
         print(f"WARNING: Unmapped income labels found, left as-is: {unmapped}")
-    df["income_level_name"] = df["income_level_name"].map(LABEL_MAP).fillna(df["income_level_name"])
+    df["income_level_name"] = df["income_level_name"].map(
+        LABEL_MAP).fillna(df["income_level_name"])
 
     df = df.sort_values(["country_code", "year"])
 
@@ -67,12 +70,16 @@ def build_ranges(df: pd.DataFrame) -> pd.DataFrame:
 
     return pd.DataFrame(ranges)
 
+
 def run():
-    df = pd.read_csv(URL, storage_options={"User-Agent": "world-economic-data-project/1.0"})
+    df = pd.read_csv(URL, storage_options={
+                     "User-Agent": "world-economic-data-project/1.0"})
     ranges = build_ranges(df)
-    output_path = "dbt_project/seeds/income_classification_history.csv"
+    output_path = "dbt-wed/seeds/income_classification_history.csv"
     ranges.to_csv(output_path, index=False)
-    print(f"Wrote {len(ranges)} historical ranges across {ranges['country_code'].nunique()} countries to {output_path}")
+    print(
+        f"Wrote {len(ranges)} historical ranges across {ranges['country_code'].nunique()} countries to {output_path}")
+
 
 if __name__ == "__main__":
     run()

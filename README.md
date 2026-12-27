@@ -98,7 +98,7 @@ After changing anything, run `docker compose up -d --build`.
 
   ```bash
   cd ingestion && uv run python -m wdi.pipeline && uv run python -m comtrade.pipeline
-  cd ../dbt_project
+  cd ../dbt-wed
   uv run dbt build --target dev --select tag:postgres
   uv run dbt build --target clickhouse --select tag:clickhouse
   ```

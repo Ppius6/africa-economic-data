@@ -14,7 +14,7 @@ RUN uv sync --locked --no-install-workspace
 COPY . .
 RUN uv sync --locked
 
-WORKDIR /app/dbt_project
+WORKDIR /app/dbt-wed
 RUN dbt deps
 RUN POSTGRES_USER=build POSTGRES_PASSWORD=build CLICKHOUSE_USER=build CLICKHOUSE_PASSWORD=build \
     dbt parse --profiles-dir .

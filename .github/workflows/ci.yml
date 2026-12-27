@@ -25,10 +25,10 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked
       - name: dbt deps
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: uv run dbt deps
       - name: dbt parse (validates refs, sources, Jinja, YAML schema)
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: uv run dbt parse --profiles-dir . --target dev
 
   # Builds the application image the same way `docker compose up` does, so a
@@ -97,7 +97,7 @@ jobs:
       - run: uv sync --locked
 
       - name: dbt deps
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: uv run dbt deps
 
       - name: Wait for ClickHouse
@@ -151,11 +151,11 @@ jobs:
         run: bash infra/clickhouse/init.sh
 
       - name: dbt build (staging/core, Postgres)
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: uv run dbt build --profiles-dir . --target dev --select tag:postgres
 
       - name: dbt build (marts, ClickHouse)
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: uv run dbt build --profiles-dir . --target clickhouse --select tag:clickhouse
 
       # dbt docs generate only builds catalog.json (real column types) for
@@ -164,13 +164,13 @@ jobs:
       # the marts live in ClickHouse. Generate against both and merge the two
       # catalogs so every model gets real column data in the published docs.
       - name: dbt docs generate (Postgres layer)
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: |
           uv run dbt docs generate --profiles-dir . --target dev
           cp target/catalog.json target/catalog_postgres.json
 
       - name: dbt docs generate (ClickHouse layer) + merge catalogs
-        working-directory: dbt_project
+        working-directory: dbt-wed
         run: |
           uv run dbt docs generate --profiles-dir . --target clickhouse
           uv run python -c "
@@ -187,6 +187,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dbt_project/target
+          path: dbt-wed/target
       - uses: actions/deploy-pages@v4
         id: deployment
