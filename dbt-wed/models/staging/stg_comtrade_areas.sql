@@ -7,6 +7,11 @@
 --
 -- 711, the Southern African Customs Union, reported jointly for South Africa, Botswana, Lesotho,
 -- Namibia and Eswatini until 1999. It cannot be split by country, so it is its own in-scope area.
+{{
+    config(
+        materialized="table"
+    )
+}}
 
 with source as (
     select * from {{ source('raw', 'comtrade_partner_areas_raw') }}
