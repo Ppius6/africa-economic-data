@@ -1,0 +1,97 @@
+// Decides whether a query result suits a chart, and which one. The language model has no say in it.
+
+import type { ResultTable } from "./api";
+import { type Cell, describeColumn, isYear } from "./columns";
+
+export interface Series {
+  name: string;
+  points: { year: number; value: number }[];
+}
+
+export type Chart =
+  | { kind: "line"; title: string; unit: string; series: Series[]; incompleteFrom: number | null }
+  | { kind: "bar"; title: string; unit: string; bars: { name: string; value: number }[]; incompleteYear: number | null };
+
+const MAX_SERIES = 4; // More lines than this are hard to tell apart.
+const MIN_YEARS = 4; // Fewer points are easier to read in the answer.
+const MIN_BARS = 3;
+const MAX_BARS = 15;
+
+/** Returns the chart of the result with the most rows, because the shorter ones are often summaries. */
+export function chooseChart(tables: ResultTable[]): Chart | null {
+  const longestFirst = tables.toSorted((a, b) => b.rows.length - a.rows.length);
+  for (const table of longestFirst) {
+    const chart = chartOf(table);
+    if (chart) return chart;
+  }
+  return null;
+}
+
+export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTable): Chart | null {
+  // A chart of only some of the rows could mislead.
+  if (truncated) return null;
+
+  const valuesOf = (index: number) => rows.map((row) => row[index]);
+  const indexes = columns.map((_, index) => index);
+  const year = columns.findIndex(isYear);
+  const years = year < 0 ? [] : distinct(valuesOf(year));
+  // Without a unit in its name, a number may be a rank or a code, and the chart could not say what it shows.
+  const figures = indexes.filter((index) =>
+    index !== year && describeColumn(columns[index]).unit && valuesOf(index).some(isNumber) &&
+    valuesOf(index).every((value) => value === null || isNumber(value)));
+  if (figures.length === 0) return null;
+
+  const name = nameColumn(indexes.filter((index) => valuesOf(index).every((value) => typeof value === "string")), valuesOf);
+  const { label, unit } = describeColumn(columns[figures[0]]);
+
+  if (years.length >= MIN_YEARS && years.every(isNumber)) {
+    const toSeries = (seriesName: string, figure: number, itsRows: Cell[][]): Series => ({
+      name: seriesName,
+      points: itsRows
+        .filter((row) => isNumber(row[figure]))
+        .map((row) => ({ year: row[year] as number, value: row[figure] as number }))
+        .sort((a, b) => a.year - b.year),
+    });
+    // One line for each country or product, or one for each figure with the same unit: a chart has one scale.
+    const sameUnit = figures.filter((figure) => describeColumn(columns[figure]).unit === unit);
+    const series = name === null
+      ? sameUnit.map((figure) => toSeries(describeColumn(columns[figure]).label, figure, rows))
+      : distinct(valuesOf(name)).map((value) =>
+          toSeries(String(value), figures[0], rows.filter((row) => row[name] === value)));
+
+    const isClear = series.length <= MAX_SERIES && series.every(({ points }) =>
+      points.length >= MIN_YEARS && distinct(points.map((point) => point.year)).length === points.length);
+    if (!isClear) return null;
+    const title = name === null && series.length > 1 ? "" : label;
+    return { kind: "line", title, unit: unit!, series, incompleteFrom: incomplete_from };
+  }
+
+  // Bars from different years would compare things that do not belong together.
+  if (name === null || years.length > 1 || distinct(valuesOf(name)).length < rows.length) return null;
+  const bars = rows
+    .filter((row) => isNumber(row[figures[0]]))
+    .map((row) => ({ name: String(row[name]), value: row[figures[0]] as number }));
+  if (bars.length < MIN_BARS || bars.length > MAX_BARS) return null;
+  const onlyYear = isNumber(years[0]) ? years[0] : null;
+  const isIncomplete = onlyYear !== null && incomplete_from !== null && onlyYear >= incomplete_from;
+  return {
+    kind: "bar", title: onlyYear ? `${label}, ${onlyYear}` : label, unit: unit!, bars,
+    incompleteYear: isIncomplete ? onlyYear : null,
+  };
+}
+
+/** The text column that tells the rows apart, or null if there is none. "Kenya" is better than "KEN". */
+function nameColumn(textColumns: number[], valuesOf: (index: number) => Cell[]): number | null {
+  const count = (index: number) => distinct(valuesOf(index)).length;
+  const length = (index: number) => (valuesOf(index) as string[]).join("").length;
+  const varying = textColumns.filter((index) => count(index) > 1);
+  return varying.sort((a, b) => count(b) - count(a) || length(b) - length(a))[0] ?? null;
+}
+
+function distinct<T>(values: T[]): T[] {
+  return [...new Set(values)];
+}
+
+function isNumber(value: Cell | undefined): value is number {
+  return typeof value === "number";
+}

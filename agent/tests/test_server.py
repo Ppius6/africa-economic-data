@@ -1,3 +1,7 @@
+import asyncio
+import json
+import time
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -7,8 +11,15 @@ from fastapi.testclient import TestClient
 from agent import server
 from agent.agent import Answer
 from agent.conversation import Turn
+from agent.database import QueryResult
 
 SQL = "SELECT year FROM marts.fct_bilateral_trade"
+TRADE = QueryResult("ok", ["year"], [[2023]], source_tables=["marts.fct_bilateral_trade", "marts.dim_trade_area"])
+PRICES = QueryResult("ok", ["year"], [[2023]], source_tables=["marts.fct_economic_indicator"], truncated=True)
+TABLES = [
+    {"columns": ["year"], "rows": [[2023]], "truncated": False, "incomplete_from": 2024},
+    {"columns": ["year"], "rows": [[2023]], "truncated": True, "incomplete_from": None},
+]
 EARLIER = {"question": "Which country?", "answer": "Kenya.", "queries": [SQL]}
 
 
@@ -21,13 +32,15 @@ def asked():
 @pytest.fixture
 def client(monkeypatch, asked):
     """The service with a fake database and a fake agent."""
-    def answer_question(question, model, database, schema, history):
+    def answer_question(question, model, database, schema, history, on_step):
+        on_step("Reading your question")
         asked.append((question, schema, history))
-        return Answer("It was 2023.", answered=True, queries=[SQL], input_tokens=100)
+        return Answer("It was 2023.", answered=True, queries=[SQL], results=[TRADE, PRICES], input_tokens=100)
 
     monkeypatch.setattr(server, "connect", lambda: SimpleNamespace(close=lambda: None))
     monkeypatch.setattr(server, "connect_to_model", lambda: None)
     monkeypatch.setattr(server, "describe_schema", lambda database: "THE SCHEMA")
+    monkeypatch.setattr(server, "first_incomplete_trade_year", lambda database: 2024)
     monkeypatch.setattr(server, "answer_question", answer_question)
     with TestClient(server.app) as test_client:
         yield test_client
@@ -35,6 +48,12 @@ def client(monkeypatch, asked):
 
 def ask(client, question="Which year?"):
     return client.post("/api/chat", json={"question": question})
+
+
+def stream(client, question="Which year?"):
+    """The events that the page receives."""
+    response = client.post("/api/chat/stream", json={"question": question})
+    return [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line]
 
 
 def test_health(client):
@@ -45,7 +64,8 @@ def test_returns_the_answer_and_its_queries(client, asked):
     response = ask(client, "  Which year?  ")
 
     assert response.status_code == 200
-    assert response.json() == {"answer": "It was 2023.", "answered": True, "queries": [SQL]}
+    assert response.json() == {
+        "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES}
     assert asked == [("Which year?", "THE SCHEMA", [])]
 
 
@@ -95,3 +115,58 @@ def test_hides_the_details_of_a_database_failure(client, monkeypatch):
     assert {response.status_code for response in responses} == {503}
     assert all("database is not available" in response.text for response in responses)
     assert "secret-host" not in responses[0].text
+
+
+def test_streams_the_steps_and_then_the_result(client):
+    assert stream(client) == [
+        {"type": "step", "text": "Reading your question"},
+        {"type": "result", "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES},
+    ]
+
+
+@pytest.mark.parametrize("error, message", [
+    (OperationalError("secret-host"), "The database is not available. Please try again later."),
+    (ValueError("secret-host"), "Something went wrong. Please try again."),
+])
+def test_a_failure_in_the_stream_hides_its_details_and_gives_its_place_back(client, monkeypatch, error, message):
+    def fail(database):
+        raise error
+    monkeypatch.setattr(server, "describe_schema", fail)
+
+    for _ in range(server.MAX_QUESTIONS_AT_ONCE + 1):
+        assert stream(client) == [{"type": "error", "text": message}]
+
+
+def test_a_quiet_stream_is_kept_open(client, monkeypatch):
+    monkeypatch.setattr(server, "KEEP_ALIVE_SECONDS", 0.01)
+    monkeypatch.setattr(server, "describe_schema", lambda database: time.sleep(0.1))
+
+    text = client.post("/api/chat/stream", json={"question": "Which year?"}).text
+
+    assert text.startswith(": keep-alive\n\n")
+    assert '"result"' in text
+
+
+def test_the_agent_stops_when_the_visitor_leaves(client, monkeypatch):
+    left, stopped = Event(), Event()
+
+    def answer_question(*arguments):
+        on_step = arguments[-1]
+        on_step("Reading your question")
+        left.wait(timeout=5)
+        try:
+            on_step("Querying the data (1)")
+        except server.VisitorLeft:
+            stopped.set()
+            raise
+    monkeypatch.setattr(server, "answer_question", answer_question)
+
+    async def leave_after_the_first_step():
+        body = server.ChatRequest(question="Which year?")
+        response = await server.chat_stream(body, SimpleNamespace(app=client.app))
+        await anext(response.body_iterator)
+        await response.body_iterator.aclose()
+        left.set()
+        assert await asyncio.to_thread(stopped.wait, 5)
+
+    asyncio.run(leave_after_the_first_step())

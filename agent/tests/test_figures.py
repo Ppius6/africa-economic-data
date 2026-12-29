@@ -1,7 +1,7 @@
 import pytest
 
 from agent.database import QueryResult
-from agent.figures import unsupported_figures
+from agent.figures import results_behind, unsupported_figures
 
 
 def check(answer, *cells, question="", source_tables=("marts.fct_bilateral_trade",)):
@@ -56,3 +56,13 @@ def test_ignores_numbers_from_the_question():
 
 def test_a_query_without_a_table_supports_nothing():
     assert check("up 32.2%", 32.2, source_tables=()) == ["32.2%"]
+
+
+def test_finds_the_results_that_the_figures_come_from():
+    def result(*row, status="ok", tables=("marts.fct_bilateral_trade",)):
+        return QueryResult(status, rows=[list(row)], source_tables=list(tables))
+    lookup, exports, typed_in = result("KEN", 1990), result("Kenya", 88.2), result(88.2, tables=())
+
+    assert results_behind("It was US$88.2 billion in 2023.", [lookup, exports, typed_in, exports]) == [exports]
+    assert results_behind("Kenya and Ghana.", [exports, lookup, QueryResult("error")]) == [lookup]
+    assert results_behind("Kenya and Ghana.", []) == []

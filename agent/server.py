@@ -1,21 +1,28 @@
-"""Serves the data agent over HTTP.
+"""Serves the chat page and the data agent over HTTP.
 
 Usage:
     uv run uvicorn agent.server:app --port 8000
 """
+import asyncio
+import json
 import logging
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from threading import BoundedSemaphore
-from typing import Annotated
+from pathlib import Path
+from threading import BoundedSemaphore, Event, Thread
+from typing import Annotated, Any
 
 from clickhouse_connect.driver.exceptions import ClickHouseError
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from starlette.datastructures import State
 
 from agent.agent import MAX_QUERIES, answer_question, connect_to_model
 from agent.conversation import Turn
-from agent.database import connect
-from agent.schema import describe_schema
+from agent.database import QueryResult, connect
+from agent.schema import describe_schema, first_incomplete_trade_year
 from agent.sql_validator import MAX_SQL_LENGTH
 
 logger = logging.getLogger(__name__)
@@ -24,6 +31,11 @@ MAX_QUESTION_LENGTH = 1_000
 MAX_ANSWER_LENGTH = 10_000
 MAX_EARLIER_TURNS = 10
 MAX_QUESTIONS_AT_ONCE = 4
+
+KEEP_ALIVE_SECONDS = 15
+# Without these, a cache or a proxy may hold the steps back until the answer is ready.
+NO_BUFFERING = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+DATABASE_UNAVAILABLE = "The database is not available. Please try again later."
 
 Question = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_LENGTH)]
@@ -46,10 +58,24 @@ class ChatRequest(BaseModel):
     history: list[EarlierTurn] = Field(default=[], max_length=MAX_EARLIER_TURNS)
 
 
+class ResultTable(BaseModel):
+    """A query result, which the page shows as a table and, when it suits one, as a chart."""
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+    incomplete_from: int | None  # The first year with incomplete data. Only trade has one.
+
+
 class ChatResponse(BaseModel):
     answer: str
     answered: bool  # False when the answer is a fixed message, such as "I could not find any data".
     queries: list[str]
+    tables: list[ResultTable]
+
+
+class VisitorLeft(Exception):
+    """Stops the agent when nobody is waiting for the answer any more."""
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -72,18 +98,91 @@ def health() -> dict[str, str]:
 # would block every other request while it waits for the model.
 @app.post("/api/chat")
 def chat(body: ChatRequest, request: Request) -> ChatResponse:
+    """Returns the answer when it is ready. This is the simplest way to ask from a script."""
+    _take_place(request.app.state)
+    try:
+        return _answer(request.app.state, body)
+    except ClickHouseError:
+        logger.exception("The database is not available")
+        raise HTTPException(503, DATABASE_UNAVAILABLE) from None
+
+
+@app.post("/api/chat/stream")
+async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
+    """Reports each step while the agent works, then sends one result or one error."""
     state = request.app.state
-    history = [Turn(turn.question, turn.answer, tuple(turn.queries)) for turn in body.history]
+    _take_place(state)
+    loop = asyncio.get_running_loop()
+    events: asyncio.Queue[dict] = asyncio.Queue()
+    visitor_left = Event()
+
+    def send(type_: str, **content) -> None:
+        loop.call_soon_threadsafe(events.put_nowait, {"type": type_, **content})
+
+    def on_step(text: str) -> None:
+        if visitor_left.is_set():
+            raise VisitorLeft
+        send("step", text=text)
+
+    def work() -> None:
+        try:
+            send("result", **_answer(state, body, on_step).model_dump())
+        except VisitorLeft:
+            logger.info("Stopped, because the visitor left")
+        except ClickHouseError:
+            logger.exception("The database is not available")
+            send("error", text=DATABASE_UNAVAILABLE)
+        except Exception:
+            logger.exception("The question failed")
+            send("error", text="Something went wrong. Please try again.")
+
+    async def stream() -> AsyncIterator[str]:
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(events.get(), KEEP_ALIVE_SECONDS)
+                except TimeoutError:
+                    yield ": keep-alive\n\n"  # A proxy may close a connection that stays quiet.
+                    continue
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                if event["type"] != "step":
+                    return
+        finally:  # This also runs when the visitor presses Stop or closes the page.
+            visitor_left.set()
+
+    # The agent code is not async, so it works in its own thread and reports through the queue.
+    Thread(target=work, daemon=True).start()
+    return StreamingResponse(stream(), media_type="text/event-stream", headers=NO_BUFFERING)
+
+
+def _take_place(state: State) -> None:
     if not state.free_places.acquire(blocking=False):
         raise HTTPException(503, "The assistant is busy. Please try again in a moment.")
+
+
+def _answer(state: State, body: ChatRequest, on_step: Callable[[str], None] = lambda step: None) -> ChatResponse:
+    """Runs the agent, then gives back the place that _take_place took."""
     try:
+        history = [Turn(turn.question, turn.answer, tuple(turn.queries)) for turn in body.history]
         # Reading the schema takes about 25 ms, and doing it each time means that a data refresh
         # needs no restart.
         schema = describe_schema(state.database)
-        answer = answer_question(body.question, state.model, state.database, schema, history)
-    except ClickHouseError:
-        logger.exception("The database is not available")
-        raise HTTPException(503, "The database is not available. Please try again later.") from None
+        answer = answer_question(body.question, state.model, state.database, schema, history, on_step)
+        incomplete_from = first_incomplete_trade_year(state.database)
     finally:
         state.free_places.release()
-    return ChatResponse(answer=answer.text, answered=answer.answered, queries=answer.queries)
+    return ChatResponse(
+        answer=answer.text, answered=answer.answered, queries=answer.queries,
+        tables=[_result_table(result, incomplete_from) for result in answer.results])
+
+
+def _result_table(result: QueryResult, incomplete_from: int) -> ResultTable:
+    is_trade = any("trade" in table for table in result.source_tables if "fct_" in table)
+    return ResultTable(
+        columns=result.columns, rows=result.rows, truncated=result.truncated,
+        incomplete_from=incomplete_from if is_trade else None)
+
+
+# This comes last, because it answers every address that is not matched above. Without the
+# directory check, the API also works when the page is not there.
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "frontend" / "dist", html=True, check_dir=False))

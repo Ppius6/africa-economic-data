@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Africa in Figures</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script>
+    // This runs before the page is drawn, so a saved dark theme does not flash white first.
+    document.documentElement.dataset.theme = localStorage.getItem("theme") ?? "";
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

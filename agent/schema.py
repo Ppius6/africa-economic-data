@@ -49,6 +49,11 @@ def describe_schema(client: Client) -> str:
     ]
     return "\n\n".join([*sections, _describe_years(client), _describe_indicators(client)])
 
+def first_incomplete_trade_year(client: Client) -> int:
+    """Countries report late, so trade for the last two years covered is still incomplete."""
+    return client.query(f"SELECT max(year) - 1 FROM {ALLOWED_SCHEMA}.fct_bilateral_trade").result_rows[0][0]
+
+
 def _describe_column(client: Client, table: str, name: str, type_: str, comment: str) -> str:
     text = f"- {name} ({_simple_type(type_)}): {_one_line(comment)}"
     if name in COLUMNS_WITH_LISTED_VALUES.get(table, []):

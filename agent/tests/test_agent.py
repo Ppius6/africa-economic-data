@@ -75,6 +75,7 @@ def test_answers_from_a_query_result(ask):
     answer = ask(model, OK)
 
     assert (answer.text, answer.answered, answer.queries) == ("It was 2023.", True, [SQL])
+    assert answer.results == [OK]
     assert (answer.input_tokens, answer.cached_tokens, answer.output_tokens) == (200, 160, 20)
     assert model.requests[0]["messages"][0]["content"].endswith("THE SCHEMA\n")
     assert json.loads(model.requests[1]["messages"][-1]["content"])["rows"] == [[2023]]
@@ -204,3 +205,13 @@ def test_an_answer_may_repeat_a_number_from_an_earlier_question(ask):
     model = FakeModel(reply(calls=[query()]), reply("None is over US$450 billion."))
 
     assert ask(model, TRADE, history=history).answered
+
+
+def test_reports_each_step(monkeypatch):
+    monkeypatch.setattr(agent, "run_query", lambda database, sql: TRADE)
+    model = FakeModel(reply(calls=[query()]), reply("It was US$89.9 billion."), reply("It was US$88.2 billion."))
+    steps = []
+
+    answer_question("How much?", model, database=None, schema="", on_step=steps.append)
+
+    assert steps == ["Reading your question", "Querying the data (1)", "Reading the results", "Checking the figures"]

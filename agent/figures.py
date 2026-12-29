@@ -42,6 +42,23 @@ def unsupported_figures(answer: str, results: Iterable[QueryResult], question: s
     ]
 
 
+def results_behind(answer: str, results: Iterable[QueryResult]) -> list[QueryResult]:
+    """Returns the results that the answer's figures come from, for the page to show.
+
+    The model also runs queries to look something up, and showing those would confuse people.
+    """
+    with_data = [result for result in results if result.status == "ok" and result.source_tables]
+    figures = [match["number"] for match in FIGURE.finditer(answer) if not _is_year_or_count(match)]
+    used = []
+    for result in with_data:
+        values = [abs(value) for row in result.rows for value in _numbers(row)]
+        is_repeat = result in used  # The model sometimes runs the same query twice.
+        if not is_repeat and any(_matches_any(figure, values) for figure in figures):
+            used.append(result)
+    # An answer such as a list of countries has no figures. The last query usually led to it.
+    return used or with_data[-1:]
+
+
 def has_figures(answer: str) -> bool:
     """True if the answer gives any number other than a year or a small count."""
     return any(not _is_year_or_count(match) for match in FIGURE.finditer(answer))

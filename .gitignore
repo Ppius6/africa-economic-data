@@ -6,6 +6,9 @@ dist/
 wheels/
 *.egg-info
 
+# Node packages
+node_modules/
+
 # Virtual environments
 .venv
 

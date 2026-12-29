@@ -8,7 +8,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
@@ -18,7 +18,7 @@ from openai import OpenAI, OpenAIError
 
 from agent.conversation import Turn, conversation_messages
 from agent.database import QueryResult, run_query
-from agent.figures import unsupported_figures
+from agent.figures import results_behind, unsupported_figures
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +62,7 @@ class Answer:
     text: str
     answered: bool  # False when the text is one of the fixed messages above.
     queries: list[str] = field(default_factory=list)
+    results: list[QueryResult] = field(default_factory=list)  # Only those behind the figures.
     input_tokens: int = 0
     cached_tokens: int = 0
     output_tokens: int = 0
@@ -72,7 +73,9 @@ def connect_to_model() -> OpenAI:
 
 def answer_question(
     question: str, model: OpenAI, database: Client, schema: str, history: Sequence[Turn] = (),
+    on_step: Callable[[str], None] = lambda step: None,
 ) -> Answer:
+    """Answers one question. It calls on_step with a short text before each part of the work."""
     # The part that never changes comes first, so the provider can reuse it from its cache.
     messages = [
         {"role": "system", "content": INSTRUCTIONS.replace("{schema}", schema)},
@@ -85,6 +88,7 @@ def answer_question(
     correction_requested = False
     deadline = time.monotonic() + MAX_SECONDS
 
+    on_step("Reading your question")
     while time.monotonic() < deadline:
         response = _call_model(model, messages, _tool_choice(len(results)), deadline)
         if response is None:
@@ -104,12 +108,14 @@ def answer_question(
             wrong_figures = unsupported_figures(text, results, all_questions)
             if not wrong_figures:
                 answer.text, answer.answered = text, True
+                answer.results = results_behind(text, results)
                 return answer
 
             logger.warning("Figures not in any result: %s", wrong_figures)
             if correction_requested:
                 return answer
             correction_requested = True
+            on_step("Checking the figures")
             messages.append({"role": "assistant", "content": text})
             messages.append({
                 "role": "user",
@@ -119,6 +125,7 @@ def answer_question(
 
         messages.append(choice.message.model_dump(exclude_none=True))
         for call in choice.message.tool_calls:
+            on_step(f"Querying the data ({len(results) + 1})")
             result = _run_tool(call.function.arguments, database, answer, len(results))
             results.append(result)
             messages.append({
@@ -126,6 +133,7 @@ def answer_question(
                 "tool_call_id": call.id,
                 "content": json.dumps(asdict(result), ensure_ascii=False),
             })
+        on_step("Reading the results")
         if len(results) >= MAX_QUERIES:
             messages.append({"role": "user", "content": FINAL_ANSWER_REQUEST})
 
