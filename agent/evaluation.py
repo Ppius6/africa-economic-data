@@ -6,6 +6,7 @@ Usage:
     python -m agent.evaluation                       # Every question once.
     python -m agent.evaluation --repeat 3            # Three times, to find unsteady answers.
     python -m agent.evaluation inflation customs-union
+    python -m agent.evaluation --holdout --repeat 5  # Questions the agent was not adjusted for.
 """
 import argparse
 import sys
@@ -17,6 +18,7 @@ from agent.agent import UNAVAILABLE, Answer, answer_question, connect_to_model
 from agent.database import connect, run_query
 from agent.evaluation_cases import CASES, Case
 from agent.figures import has_figures, starts_with_percentage, states_value
+from agent.holdout_cases import HOLDOUT_CASES
 from agent.schema import describe_schema
 
 WORKERS = 6
@@ -76,12 +78,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Checks the agent against known answers.")
     parser.add_argument("names", nargs="*", help="only these questions")
     parser.add_argument("--repeat", type=int, default=1, help="times to ask each question")
+    parser.add_argument("--holdout", action="store_true", help="use the questions in holdout_cases.py")
     options = parser.parse_args()
 
-    unknown = set(options.names) - {case.name for case in CASES}
+    all_cases = HOLDOUT_CASES if options.holdout else CASES
+    unknown = set(options.names) - {case.name for case in all_cases}
     if unknown:
         parser.error(f"unknown question: {', '.join(sorted(unknown))}")
-    cases = [case for case in CASES if not options.names or case.name in options.names]
+    cases = [case for case in all_cases if not options.names or case.name in options.names]
 
     database, model = connect(), connect_to_model()
     schema = describe_schema(database)

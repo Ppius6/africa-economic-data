@@ -1,7 +1,7 @@
 import pytest
 
 from agent.database import QueryResult
-from agent.figures import results_behind, unsupported_figures
+from agent.figures import misattributed_figures, results_behind, unsupported_figures
 
 
 def check(answer, *cells, question="", source_tables=("marts.fct_bilateral_trade",)):
@@ -72,3 +72,58 @@ def test_finds_the_results_that_the_figures_come_from():
 @pytest.mark.parametrize("answer, cell", [("US$897.0 million", 0.897), ("US$289 million", 0.288), ("US$6,200 million", 6.3)])
 def test_a_smaller_unit_may_not_add_detail_or_change_the_amount(answer, cell):
     assert check(answer, cell) != []
+
+
+def result(columns, *rows):
+    return QueryResult("ok", columns=columns, rows=[list(row) for row in rows], source_tables=["marts.x"])
+
+
+@pytest.mark.parametrize("answer, column, cell, is_supported", [
+    ("US$8.7 billion", "exports_usd_billion", 8.7, True),
+    ("US$8.7 million", "exports_usd_billion", 8.7, False),
+    ("US$288 million", "exports_usd_billion", 0.288, True),
+    ("US$288.4 million", "exports_usd_billion", 0.2884, False),  # It adds detail.
+    ("US$8.7 billion", "exports_usd_2023", 8_702_000_000, True),
+    ("US$8.7 billion", "total", 8.7, True),  # The column does not say its unit.
+    ("60.6 million", "population_million", 60_562_381, False),  # The column's name is wrong.
+    ("8.7%", "exports_usd_billion", 8.7, False),
+    ("8.7%", "share_percent", 8.7, True),
+    ("US$8.7 billion", "share_percent", 8.7, False),
+])
+def test_compares_the_unit_with_the_column(answer, column, cell, is_supported):
+    assert (unsupported_figures(answer, [result([column], [cell])], "") == []) == is_supported
+
+
+@pytest.mark.parametrize("answer, is_supported", [
+    ("23,07 millions d'habitants", True),
+    ("23,9 millions d'habitants", False),
+    ("23 070 000 habitants", True),
+    ("23 900 000 habitants", False),
+    ("23,07 millones", True),
+])
+def test_reads_numbers_in_other_languages(answer, is_supported):
+    assert (unsupported_figures(answer, [result(["population_million"], [23.07])], "") == []) == is_supported
+
+
+TRADE = result(["country", "exports_usd_billion"], ["Kenya", 8.7], ["Egypt, Arab Rep.", 42.1], ["USA", 5.85], ["Ghana", 16.4])
+
+
+@pytest.mark.parametrize("answer", [
+    "Kenya exported US$8.7 billion, and Egypt US$42.1 billion.",
+    "Kenya came next. Its exports were US$8.7 billion.",
+    "Kenya was behind the United States, at US$5.85 billion.",
+    "The largest exporter reached US$42.1 billion.",
+])
+def test_accepts_a_figure_with_its_own_country(answer):
+    assert misattributed_figures(answer, [TRADE], "") == []
+
+
+def test_flags_a_figure_given_to_another_country():
+    assert misattributed_figures("In 2023 Ghana exported US$8.7 billion.", [TRADE], "") == [
+        "$8.7 billion (this belongs to Kenya, not Ghana)"]
+
+
+def test_a_total_belongs_to_no_country():
+    total = result(["exports_usd_billion"], [8.7])
+
+    assert misattributed_figures("With Ghana, they exported US$8.7 billion.", [TRADE, total], "") == []

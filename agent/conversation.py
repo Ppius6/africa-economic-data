@@ -18,6 +18,12 @@ they help. Their results are not available any more, so run a query for every fi
 
 """
 
+# This stands right beside the new question. As a rule in the long instructions, it was often missed.
+LATEST_QUESTION_NOTE = """The most recent earlier question was: "{question}"
+If the new question is short or incomplete, it continues that one and no older one.
+
+"""
+
 
 @dataclass(frozen=True)
 class Turn:
@@ -37,6 +43,8 @@ def conversation_messages(history: Sequence[Turn], question: str) -> list[dict]:
     # The queries are kept apart from the answers, or the model copies them into its own answer.
     queries = [f"For the question: {turn.question}\n{query}" for turn in turns for query in _useful_queries(turn)]
     note = QUERIES_NOTE.format(queries="\n\n".join(queries)) if queries else ""
+    if turns:
+        note += LATEST_QUESTION_NOTE.format(question=turns[-1].question)
     messages.append({"role": "user", "content": note + question})
     return messages
 

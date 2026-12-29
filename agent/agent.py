@@ -18,7 +18,7 @@ from openai import OpenAI, OpenAIError
 
 from agent.conversation import Turn, conversation_messages
 from agent.database import QueryResult, run_query
-from agent.figures import results_behind, unsupported_figures
+from agent.figures import misattributed_figures, results_behind, unsupported_figures
 from agent.suggestions import split_suggestions
 
 logger = logging.getLogger(__name__)
@@ -46,9 +46,11 @@ RUN_SQL_TOOL = {
         },
     },
 }
-CORRECTION_REQUEST = """These figures in your answer are not in any query result: {figures}.
-Correct them. Run a query if you need a figure you do not have, including any percentage or
-total. Then write the whole answer again, without mentioning this correction."""
+CORRECTION_REQUEST = """These figures in your answer do not match the query results: {figures}.
+Check the number, its unit (million or billion) and the country it belongs to. If you worked a
+figure out yourself, write a query that works out exactly the same thing, such as a ratio of two
+totals. Do not replace it with a different measure that a query happened to return, such as an
+average. Then write the whole answer again, without mentioning this correction."""
 
 FINAL_ANSWER_REQUEST = """You have no queries left. Write the final answer now, from the results you
 already have. If they do not cover part of the question, say so."""
@@ -87,16 +89,17 @@ def answer_question(
     questions = [*(turn.question for turn in history), question]
     answer = Answer(text=NO_ANSWER, answered=False)
     results: list[QueryResult] = []
-    correction_requested = False
+    correction_requested = must_query = False
     deadline = time.monotonic() + MAX_SECONDS
 
     on_step("Reading your question")
     while time.monotonic() < deadline:
-        response = _call_model(model, messages, _tool_choice(len(results)), deadline)
+        response = _call_model(model, messages, _tool_choice(len(results), must_query), deadline)
         if response is None:
             answer.text = UNAVAILABLE
             return answer
 
+        must_query = False
         _add_usage(answer, response.usage)
         choice = response.choices[0]
         if not choice.message.tool_calls:
@@ -107,22 +110,27 @@ def answer_question(
                 answer.text = NO_DATA if nothing_found else NO_ANSWER
                 return answer
 
-            wrong_figures = unsupported_figures(text, results, " ".join(questions))
-            if not wrong_figures:
+            unsupported = unsupported_figures(text, results, " ".join(questions))
+            misattributed = misattributed_figures(text, results, " ".join(questions))
+            # Whose figure it is depends on how a sentence is read, so this check may be wrong. It
+            # asks for a second look, but it does not refuse the answer.
+            if not unsupported and (correction_requested or not misattributed):
                 answer.text, answer.answered = text, True
                 answer.results = results_behind(text, results)
                 answer.suggestions = suggestions
                 return answer
 
-            logger.warning("Figures not in any result: %s", wrong_figures)
+            logger.warning("Figures not in any result: %s, or of another country: %s", unsupported, misattributed)
             if correction_requested:
                 return answer
             correction_requested = True
+            # Without a new query, the model tends to pick another figure that it already has.
+            must_query = bool(unsupported)
             on_step("Checking the figures")
             messages.append({"role": "assistant", "content": text})
             messages.append({
                 "role": "user",
-                "content": CORRECTION_REQUEST.format(figures=", ".join(wrong_figures)),
+                "content": CORRECTION_REQUEST.format(figures=", ".join([*unsupported, *misattributed])),
             })
             continue
 
@@ -170,8 +178,8 @@ def _call_model(model: OpenAI, messages: list[dict], tool_choice: str, deadline:
     return None
 
 
-def _tool_choice(queries_so_far: int) -> str:
-    if queries_so_far == 0:
+def _tool_choice(queries_so_far: int, must_query: bool) -> str:
+    if queries_so_far == 0 or (must_query and queries_so_far < MAX_QUERIES):
         return "required"  # The model may not answer before looking at the data.
     return "auto" if queries_so_far < MAX_QUERIES else "none"
 

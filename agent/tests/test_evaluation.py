@@ -3,6 +3,7 @@ import pytest
 from agent.agent import Answer
 from agent.evaluation import problems
 from agent.evaluation_cases import CASES, Case
+from agent.holdout_cases import HOLDOUT_CASES
 from agent.sql_validator import validate_sql
 
 
@@ -74,7 +75,9 @@ def test_tells_a_refusal_from_a_table_that_was_dropped():
 
 
 def test_every_question_is_named_once_and_its_query_is_valid():
-    assert len({case.name for case in CASES}) == len(CASES)
-    for case in CASES:
+    cases = [*CASES, *HOLDOUT_CASES]
+
+    assert len({case.name for case in cases}) == len(cases)
+    for case in cases:
         if case.expected_sql:
             validate_sql(case.expected_sql)

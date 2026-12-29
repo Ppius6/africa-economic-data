@@ -135,7 +135,7 @@ cd agent/frontend && npm ci && npm run dev  # in a second terminal
 Then open <http://localhost:5173>.
 
 - **Tests:** `uv run pytest` from the project root, and `npm test` in `agent/frontend`.
-- **Evaluation:** `uv run python -m agent.evaluation` asks the agent questions with known answers. It calls DeepSeek, so it costs a cent or two.
+- **Evaluation:** `uv run python -m agent.evaluation` asks the agent questions with known answers. It calls DeepSeek, so it costs a cent or two. Add `--holdout --repeat 5` to ask separate questions that the agent was never adjusted for, which shows better how accurate it is on new questions.
 
 ### Putting the page online
 

@@ -163,6 +163,11 @@ CASES = [
     Case("region-exports", "What were East Africa's total exports in 2023?",
          f"{EXPORTS} WHERE e.iso3 IN ({EAST_AFRICA}) AND f.year = 2023",
          mentions=("UN|United Nations",)),
+    # The agent once gave the average of the countries' own figures, US$1,551, instead.
+    Case("region-gdp-per-person", "What was GDP per person across the whole of West Africa in 2022?",
+         "SELECT sumIf(value, indicator_code = 'NY.GDP.MKTP.CD') / sumIf(value, indicator_code = 'SP.POP.TOTL') "
+         "FROM marts.fct_economic_indicator WHERE year = 2022 AND country_code IN "
+         "(SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name = 'Western Africa')"),
     Case("region-trade-balance", "Which East African country had the largest trade deficit in 2023, and how much was it?",
          "SELECT c.country_name, sumIf(f.trade_value_usd, i.iso3 = c.country_code) "
          "- sumIf(f.trade_value_usd, e.iso3 = c.country_code) AS deficit "

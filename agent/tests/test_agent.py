@@ -126,6 +126,25 @@ def test_an_answer_that_stays_wrong_is_not_shown(ask):
     assert len(model.requests) == 3
 
 
+def test_a_rejected_figure_must_be_worked_out_by_a_query(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It was US$89.9 billion."), reply(calls=[query()]),
+                      reply("It was US$88.2 billion."))
+
+    assert ask(model, TRADE).answered
+    assert [request["tool_choice"] for request in model.requests] == ["required", "auto", "required", "auto"]
+
+
+def test_asks_for_a_second_look_at_a_figure_of_another_country_but_does_not_refuse(ask):
+    by_country = QueryResult("ok", ["country", "exports_usd_billion"], [["Kenya", 8.7], ["Ghana", 16.4]], ["marts.x"])
+    wrong = "Ghana exported US$8.7 billion."
+    model = FakeModel(reply(calls=[query()]), reply(wrong), reply(wrong))
+
+    answer = ask(model, by_country)
+
+    assert answer.answered
+    assert "this belongs to Kenya, not Ghana" in model.requests[2]["messages"][-1]["content"]
+
+
 def test_a_failed_last_query_does_not_discard_a_supported_answer(ask):
     model = FakeModel(reply(calls=[query()]), reply(calls=[query()]), reply("It was US$88.2 billion."))
 

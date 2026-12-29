@@ -20,6 +20,7 @@ def test_earlier_turns_come_first_and_their_queries_stay_out_of_the_answers():
     assert [(message["role"], message["content"]) for message in earlier] == [
         ("user", "Q1"), ("assistant", "A1"), ("user", "Q2"), ("assistant", "A2")]
     assert "For the question: Q1\nSELECT 1\n\nFor the question: Q2\nSELECT 2" in last["content"]
+    assert 'The most recent earlier question was: "Q2"' in last["content"]
     assert last["content"].endswith("Q3")
 
 
