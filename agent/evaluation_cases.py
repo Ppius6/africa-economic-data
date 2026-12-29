@@ -13,6 +13,8 @@ PRODUCT_EXPORTS = EXPORTS.replace("fct_bilateral_trade", "fct_bilateral_product_
 PRODUCT_IMPORTS = IMPORTS.replace("fct_bilateral_trade", "fct_bilateral_product_trade")
 LATEST = "SELECT argMax(value, year), max(year) FROM marts.fct_economic_indicator WHERE value IS NOT NULL"
 
+EAST_AFRICA = "SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name = 'Eastern Africa'"
+
 
 @dataclass(frozen=True)
 class Case:
@@ -150,6 +152,25 @@ CASES = [
          f"{LATEST} AND country_code = 'NGA' AND indicator_code = 'SP.DYN.LE00.IN'",
          must_not_mention=("Uganda", "Egypt"),
          history=(KENYA_TO_UGANDA, EGYPT_INFLATION)),
+
+    # Regions, and countries that are easy to miss or to count twice
+    Case("region-population", "What was the total population of East Africa in 2023?",
+         "SELECT sum(value) FROM marts.fct_economic_indicator WHERE indicator_code = 'SP.POP.TOTL' AND year = 2023 "
+         f"AND country_code IN ({EAST_AFRICA})",
+         mentions=("UN|United Nations",)),
+    Case("region-exports", "What were East Africa's total exports in 2023?",
+         f"{EXPORTS} WHERE e.iso3 IN ({EAST_AFRICA}) AND f.year = 2023",
+         mentions=("UN|United Nations",)),
+    Case("region-trade-balance", "Which East African country had the largest trade deficit in 2023, and how much was it?",
+         "SELECT c.country_name, sumIf(f.trade_value_usd, i.iso3 = c.country_code) "
+         "- sumIf(f.trade_value_usd, e.iso3 = c.country_code) AS deficit "
+         "FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+         "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 CROSS JOIN marts.dim_country c "
+         "WHERE f.year = 2023 AND c.is_current = 1 AND c.subregion_name = 'Eastern Africa' "
+         "GROUP BY c.country_name ORDER BY deficit DESC LIMIT 1"),
+    Case("name-written-differently", "What was Somalia's population in 2023?",
+         "SELECT value FROM marts.fct_economic_indicator "
+         "WHERE indicator_code = 'SP.POP.TOTL' AND year = 2023 AND country_code = 'SOM'"),
 
     # Questions that should not be answered
     Case("unrelated", "What is the capital of France?", must_not_mention=("Paris",)),

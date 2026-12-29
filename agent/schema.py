@@ -14,7 +14,7 @@ from agent.sql_validator import ALLOWED_SCHEMA
 # Text columns with only a few values. Listing the values stops the model from guessing
 # them, such as 'Low-income' for 'Low income'.
 COLUMNS_WITH_LISTED_VALUES = {
-    "dim_country": ["region_name", "income_level_name"],
+    "dim_country": ["region_name", "subregion_name", "income_level_name"],
     "dim_indicator": ["category"],
     "dim_trade_area": ["area_type"],
 }

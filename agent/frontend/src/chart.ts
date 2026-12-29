@@ -10,12 +10,12 @@ export interface Series {
 
 export type Chart =
   | { kind: "line"; title: string; unit: string; series: Series[]; incompleteFrom: number | null }
-  | { kind: "bar"; title: string; unit: string; bars: { name: string; value: number }[]; incompleteYear: number | null };
+  | { kind: "bar"; title: string; unit: string; bars: { name: string; value: number }[]; isBalance: boolean; incompleteYear: number | null };
 
 const MAX_SERIES = 4; // More lines than this are hard to tell apart.
 const MIN_YEARS = 4; // Fewer points are easier to read in the answer.
 const MIN_BARS = 3;
-const MAX_BARS = 15;
+const MAX_BARS = 20; // The largest region, Eastern Africa, has 18 countries.
 
 /** Returns the chart of the result with the most rows, because the shorter ones are often summaries. */
 export function chooseChart(tables: ResultTable[]): Chart | null {
@@ -66,17 +66,21 @@ export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTab
     return { kind: "line", title, unit: unit!, series, incompleteFrom: incomplete_from };
   }
 
+  // A balance comes with the exports and imports behind it, but it is the figure that was asked for.
+  const balance = figures.find((figure) => /(^|_)balance(_|$)/i.test(columns[figure]));
+  const shown = balance ?? figures[0];
   // Bars from different years would compare things that do not belong together.
   if (name === null || years.length > 1 || distinct(valuesOf(name)).length < rows.length) return null;
   const bars = rows
-    .filter((row) => isNumber(row[figures[0]]))
-    .map((row) => ({ name: String(row[name]), value: row[figures[0]] as number }));
+    .filter((row) => isNumber(row[shown]))
+    .map((row) => ({ name: String(row[name]), value: row[shown] as number }));
   if (bars.length < MIN_BARS || bars.length > MAX_BARS) return null;
   const onlyYear = isNumber(years[0]) ? years[0] : null;
   const isIncomplete = onlyYear !== null && incomplete_from !== null && onlyYear >= incomplete_from;
+  const column = describeColumn(columns[shown]);
   return {
-    kind: "bar", title: onlyYear ? `${label}, ${onlyYear}` : label, unit: unit!, bars,
-    incompleteYear: isIncomplete ? onlyYear : null,
+    kind: "bar", title: onlyYear ? `${column.label}, ${onlyYear}` : column.label, unit: column.unit!, bars,
+    isBalance: balance !== undefined, incompleteYear: isIncomplete ? onlyYear : null,
   };
 }
 

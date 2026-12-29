@@ -31,6 +31,12 @@ function ResultChart({ tables }: { tables: ResultTable[] }) {
     return (
       <figure>
         <figcaption>{label}</figcaption>
+        {chart.isBalance && (
+          <ul className="legend">
+            {chart.bars.some(({ value }) => value > 0) && <li><i className="key series-1" />Surplus</li>}
+            {chart.bars.some(({ value }) => value < 0) && <li><i className="key series-2" />Deficit</li>}
+          </ul>
+        )}
         <BarChart label={label} bars={chart.bars} />
         {chart.incompleteYear && <p>Data for {chart.incompleteYear} is still incomplete.</p>}
       </figure>

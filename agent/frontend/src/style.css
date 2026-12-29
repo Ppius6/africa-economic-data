@@ -271,7 +271,7 @@ figure p, .table p { margin: 8px 0 0; color: var(--muted-text); font-size: 12px;
 .bars li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; margin: 0; }
 .track { position: relative; height: 16px; }
 .track i { position: absolute; height: 100%; border-radius: 0 4px 4px 0; background: var(--series-1); }
-.track .negative { border-radius: 4px 0 0 4px; }
+.track .negative { border-radius: 4px 0 0 4px; background: var(--series-2); }
 .bars .value { text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; }
 
 .table { overflow-x: auto; padding: 4px 14px 14px; border-top: 1px solid var(--border); }

@@ -104,6 +104,13 @@ models:
       - name: region_name
         data_type: String
         description: WDI region grouping name — either Sub-Saharan Africa, or Middle East, North Africa, Afghanistan & Pakistan.
+      - name: subregion_name
+        data_type: String
+        description: The part of Africa the country is in, as the UN defines it (M49 standard). Use it for questions about East, West, North, Southern or Central Africa. Central Africa is called Middle Africa here.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Eastern Africa', 'Middle Africa', 'Northern Africa', 'Southern Africa', 'Western Africa']
       - name: income_level_name
         data_type: String
         description: Income bracket as it stood during this row's validity window, not necessarily the country's current bracket.

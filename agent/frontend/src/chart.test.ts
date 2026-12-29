@@ -46,8 +46,17 @@ test("names with one figure become bars, in the order of the query", () => {
   const rows = [["Kenya", "ESP", "Spain", 2025, 6], ["Kenya", "USA", "USA", 2025, 5], ["Kenya", "NLD", "Netherlands", 2025, -1]];
 
   expect(chartOf(table(["exporter", "iso3", "partner", "year", "trade_usd_billion"], rows, { incomplete_from: 2024 }))).toEqual({
-    kind: "bar", title: "Trade, 2025", unit: "US$ billion", incompleteYear: 2025,
+    kind: "bar", title: "Trade, 2025", unit: "US$ billion", isBalance: false, incompleteYear: 2025,
     bars: [{ name: "Spain", value: 6 }, { name: "USA", value: 5 }, { name: "Netherlands", value: -1 }],
+  });
+});
+
+test("a balance is drawn instead of the exports and imports behind it", () => {
+  const columns = ["country", "exports_usd_billion", "imports_usd_billion", "trade_balance_usd_billion"];
+
+  expect(chartOf(table(columns, [["Eritrea", 0.57, 0.44, 0.13], ["Kenya", 8.7, 18.61, -9.91], ["Uganda", 5.19, 11.79, -6.6]]))).toMatchObject({
+    title: "Trade balance", isBalance: true,
+    bars: [{ name: "Eritrea", value: 0.13 }, { name: "Kenya", value: -9.91 }, { name: "Uganda", value: -6.6 }],
   });
 });
 
@@ -61,6 +70,12 @@ test.each([
   ["no rows", table(["year", "gdp_usd"], [])],
 ])("draws no chart for %s", (_, input) => {
   expect(chartOf(input)).toBeNull();
+});
+
+test("a whole region fits in one chart", () => {
+  const countries = Array.from({ length: 18 }, (_, index) => [`Country ${index}`, index]);
+
+  expect(chartOf(table(["country", "exports_usd_billion"], countries))?.kind).toBe("bar");
 });
 
 test("the result with the most rows is drawn", () => {

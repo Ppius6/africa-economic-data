@@ -73,6 +73,21 @@ current_attributes as (
         iso2_code,
         region_code,
         region_name,
+        -- The UN's groups (M49 standard). They are fixed, so they need no seed. The accepted_values
+        -- test fails if a country is added to the pipeline without a group here.
+        case
+            when country_code in (
+                'BDI', 'COM', 'DJI', 'ERI', 'ETH', 'KEN', 'MDG', 'MOZ', 'MUS',
+                'MWI', 'RWA', 'SOM', 'SSD', 'SYC', 'TZA', 'UGA', 'ZMB', 'ZWE') then 'Eastern Africa'
+            when country_code in (
+                'AGO', 'CAF', 'CMR', 'COD', 'COG', 'GAB', 'GNQ', 'STP', 'TCD') then 'Middle Africa'
+            when country_code in ('DZA', 'EGY', 'LBY', 'MAR', 'SDN', 'TUN') then 'Northern Africa'
+            when country_code in ('BWA', 'LSO', 'NAM', 'SWZ', 'ZAF') then 'Southern Africa'
+            when country_code in (
+                'BEN', 'BFA', 'CIV', 'CPV', 'GHA', 'GIN', 'GMB', 'GNB',
+                'LBR', 'MLI', 'MRT', 'NER', 'NGA', 'SEN', 'SLE', 'TGO') then 'Western Africa'
+            else ''
+        end as subregion_name,
         lending_type,
         capital_city,
         longitude,
@@ -86,6 +101,7 @@ select
     a.iso2_code,
     a.region_code,
     a.region_name,
+    a.subregion_name,
     c.income_level_name,
     a.lending_type,
     a.capital_city,
