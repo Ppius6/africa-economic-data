@@ -13,7 +13,7 @@ YEAR = re.compile(r"\b(19[89]\d|20\d\d)\b")
 
 @dataclass(frozen=True)
 class Change:
-    names: str  # As a person or the model writes them, as a regular expression.
+    names: str  # In English, as a regular expression.
     codes: tuple[str, ...]
     subregions: tuple[str, ...]  # Whose total the change affects.
     last_year: int
@@ -46,7 +46,8 @@ def coverage_notes(question: str, answer: str, queries: Iterable[str], source_ta
     years = [int(year) for year in YEAR.findall(f"{text}\n{sql}")]
 
     def is_about(change: Change) -> bool:
-        return (re.search(rf"\b(?:{change.names})\b", text, re.IGNORECASE) is not None
+        # The person may write in any language, but the query always has the English name or the code.
+        return (re.search(rf"\b(?:{change.names})\b", f"{text}\n{sql}", re.IGNORECASE) is not None
                 or any(f"'{value}'" in sql for value in (*change.codes, *change.subregions)))
 
     return [change.note for change in CHANGES if years and min(years) <= change.last_year and is_about(change)]

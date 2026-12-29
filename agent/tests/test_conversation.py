@@ -1,3 +1,5 @@
+import pytest
+
 from agent.conversation import (
     MAX_HISTORY_CHARACTERS,
     MAX_QUERY_CHARACTERS,
@@ -21,7 +23,16 @@ def test_earlier_turns_come_first_and_their_queries_stay_out_of_the_answers():
         ("user", "Q1"), ("assistant", "A1"), ("user", "Q2"), ("assistant", "A2")]
     assert "For the question: Q1\nSELECT 1\n\nFor the question: Q2\nSELECT 2" in last["content"]
     assert 'The most recent earlier question was: "Q2"' in last["content"]
-    assert last["content"].endswith("Q3")
+    assert "\n\nQ3\n\n" in last["content"]
+
+
+@pytest.mark.parametrize("question, language", [
+    ("What about Ghana?", "in English.)"), ("Et le Ghana ?", "of the earlier question.)")])
+def test_the_last_words_say_which_language_to_answer_in(question, language):
+    last = conversation_messages([Turn("Q1", "A1")], question, today="Today is 05 May 2026.\n\n")[-1]
+
+    assert f"Today is 05 May 2026.\n\n{question}\n\n" in last["content"]
+    assert last["content"].endswith(language)
 
 
 def test_the_oldest_turns_are_dropped_when_the_history_is_too_long():

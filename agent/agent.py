@@ -115,7 +115,7 @@ def _try_to_answer(
     # The part that never changes comes first, so the provider can reuse it from its cache.
     messages = [
         {"role": "system", "content": INSTRUCTIONS.replace("{schema}", schema)},
-        *conversation_messages(history, f"Today is {date.today():%d %B %Y}.\n\n{question}"),
+        *conversation_messages(history, question, today=f"Today is {date.today():%d %B %Y}.\n\n"),
     ]
     # An answer may repeat a number that the person gave, now or earlier.
     questions = [*(turn.question for turn in history), question]
@@ -132,7 +132,7 @@ def _try_to_answer(
             return answer, False
 
         must_query = False
-        _add_usage(answer, response.usage)
+        add_usage(answer, response.usage)
         choice = response.choices[0]
         if not choice.message.tool_calls:
             text, suggestions = split_suggestions(_finished_text(choice) or "", questions)
@@ -246,7 +246,7 @@ def _finished_text(choice) -> str | None:
         return None
     return text.strip()
 
-def _add_usage(answer: Answer, usage) -> None:
+def add_usage(answer: Answer, usage) -> None:
     answer.input_tokens += usage.prompt_tokens
     answer.output_tokens += usage.completion_tokens
     details = usage.prompt_tokens_details

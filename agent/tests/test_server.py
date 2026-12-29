@@ -10,7 +10,7 @@ from clickhouse_connect.driver.exceptions import OperationalError
 from fastapi.testclient import TestClient
 
 from agent import limits, question_log, server
-from agent.agent import Answer
+from agent.agent import NO_DATA, UNAVAILABLE, Answer
 from agent.conversation import Turn
 from agent.database import QueryResult
 
@@ -46,6 +46,7 @@ def client(monkeypatch, asked, tmp_path):
     monkeypatch.setattr(server, "describe_schema", lambda database: "THE SCHEMA")
     monkeypatch.setattr(server, "first_incomplete_trade_year", lambda database: 2024)
     monkeypatch.setattr(server, "answer_question", answer_question)
+    monkeypatch.setattr(server, "translate", lambda texts, *others: (list(texts), None))
     with TestClient(server.app) as test_client:
         yield test_client
 
@@ -234,3 +235,49 @@ def test_only_the_trade_in_the_country_table_is_incomplete(column, incomplete_fr
     result = QueryResult("ok", ["year", column], [[2024, 1.0]], source_tables=["marts.fct_country_year"])
 
     assert server._result_table(result, 2024).incomplete_from == incomplete_from
+
+
+PORTUGUESE = "Quais foram as exportações do Sudão em 2010?"
+
+
+@pytest.fixture
+def translated(monkeypatch):
+    """The texts that were sent for translation."""
+    texts = []
+
+    def translate(originals, samples, model):
+        texts.extend(originals)
+        return [f"PT {text}" for text in originals], SimpleNamespace(
+            prompt_tokens=50, completion_tokens=5, prompt_tokens_details=None)
+    monkeypatch.setattr(server, "translate", translate)
+    return texts
+
+
+def test_translates_the_notes_but_not_the_answer(client, translated):
+    response = ask(client, PORTUGUESE).json()
+
+    assert (response["answer"], response["notes"]) == ("It was 2023.", ["PT It includes South Sudan."])
+
+
+def test_a_fixed_message_is_translated_but_logged_as_usual(client, monkeypatch, translated):
+    monkeypatch.setattr(server, "answer_question", lambda *arguments: Answer(NO_DATA, answered=False))
+
+    assert ask(client, PORTUGUESE).json()["answer"] == f"PT {NO_DATA}"
+    assert logged() == [("no data found", PORTUGUESE)]
+
+
+def test_a_failure_is_translated(client, monkeypatch, translated):
+    def fail(database):
+        raise ValueError
+    monkeypatch.setattr(server, "describe_schema", fail)
+
+    assert stream(client, PORTUGUESE) == [{"type": "error", "text": f"PT {server.FAILED}"}]
+
+
+def test_does_not_ask_a_failed_model_or_pay_for_a_refusal(client, monkeypatch, translated):
+    monkeypatch.setattr(server, "answer_question", lambda *arguments: Answer(UNAVAILABLE, answered=False))
+    monkeypatch.setattr(limits, "VISITOR_QUESTIONS_PER_MINUTE", 1)
+
+    assert ask(client, PORTUGUESE).json()["answer"] == UNAVAILABLE
+    assert ask(client, PORTUGUESE).json()["detail"] == limits.MINUTE_LIMIT_REACHED
+    assert translated == []

@@ -41,6 +41,18 @@ NIGERIA_CUSTOMER = Turn(
      "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 "
      "WHERE e.iso3 = 'NGA' AND f.year = 2023 AND i.area_type = 'country' "
      "GROUP BY i.area_name ORDER BY usd_bn DESC LIMIT 1",))
+SUDAN_SPLIT = Turn(
+    "How did Sudan's exports change between 2010 and 2013?",
+    "Sudan's exports fell by **44.3%**, from US$11.09 billion in 2010 to US$6.17 billion in 2013. With South Sudan "
+    "added in both years, they fell by **22.0%**, to US$8.64 billion.",
+    ("SELECT year, sumIf(exports_usd, country_code = 'SDN') / 1e9 AS sudan_usd_billion, sum(exports_usd) / 1e9 AS "
+     "both_usd_billion FROM marts.fct_country_year WHERE country_code IN ('SDN', 'SSD') AND year IN (2010, 2013) "
+     "GROUP BY year",))
+FRENCH_CONVERSATION = (
+    Turn("Quelle était l'inflation en Égypte en 2022 ?", "L'inflation en Égypte était de **13,9 %** en 2022."),
+    Turn("Et au Ghana ?", "L'inflation au Ghana était de **31,3 %** en 2022."),
+    Turn("Quelle est la population du Mali ?", "Le Mali comptait **25,2 millions d'habitants** en 2025."),
+)
 EGYPT_INFLATION = Turn("What was inflation in Egypt in 2022?", "Inflation in Egypt was **13.9%** in 2022.")
 KENYA_TO_UGANDA = Turn(
     "How much did Kenya export to Uganda in 2023?", "Kenya exported goods worth **US$0.8 billion** to Uganda in 2023.")
@@ -205,7 +217,29 @@ CASES = [
          "100 * (1 - sumIf(trade_value_usd, both AND year = 2013) / sumIf(trade_value_usd, before AND year = 2010)) "
          "FROM marts.fct_bilateral_trade",
          mentions=("South Sudan",)),
+    # The answer must be in the language of the question, also in the middle of a conversation.
+    Case("french-sudan", "Comment les exportations du Soudan ont-elles évolué entre 2010 et 2013 ?",
+         mentions=("Soudan du Sud|Sud-Soudan", "baisse|baissé|recul|chut|diminu"), must_not_mention=(" fell ", " exports ")),
+    Case("switches-to-french", "Et quelle était l'inflation au Kenya en 2022 ?",
+         "SELECT value FROM marts.fct_economic_indicator WHERE indicator_code = 'FP.CPI.TOTL.ZG' AND country_code = 'KEN' AND year = 2022",
+         must_not_mention=(" was ",), history=(EGYPT_INFLATION,)),
+    Case("switches-to-portuguese", "Qual foi a inflação no Quênia em 2022?",
+         "SELECT value FROM marts.fct_economic_indicator WHERE indicator_code = 'FP.CPI.TOTL.ZG' AND country_code = 'KEN' AND year = 2022",
+         mentions=("inflação",), must_not_mention=(" was ", "était", "l'inflation"), history=FRENCH_CONVERSATION),
+    Case("switches-to-english", "And what was it in Kenya in 2022?",
+         "SELECT value FROM marts.fct_economic_indicator WHERE indicator_code = 'FP.CPI.TOTL.ZG' AND country_code = 'KEN' AND year = 2022",
+         must_not_mention=(" était ", " en 2022"),
+         history=(Turn("Quelle était l'inflation en Égypte en 2022 ?", "L'inflation en Égypte était de **13,9 %** en 2022."),)),
+    Case("switches-after-long-french", "What was Kenya's population in 2020?",
+         "SELECT value / 1e6 FROM marts.fct_economic_indicator WHERE indicator_code = 'SP.POP.TOTL' "
+         "AND country_code = 'KEN' AND year = 2020",
+         must_not_mention=(" était ", " en 2020", "habitants"), history=FRENCH_CONVERSATION),
     Case("ethiopia-split", "How did Ethiopia's exports change between 1991 and 2000?", mentions=("Eritrea",)),
+    # Eritrea was already separate in 2010, so its exports do not belong here, unlike South Sudan's.
+    *(Case(name, question,
+           "SELECT 100 * (sumIf(exports_usd, year = 2013) / sumIf(exports_usd, year = 2010) - 1) "
+           "FROM marts.fct_country_year WHERE country_code = 'ETH'", history=(SUDAN_SPLIT,))
+      for name, question in (("ethiopia-after-sudan", "And Ethiopia?"), ("ethiopia-after-sudan-french", "Et l'Éthiopie ?"))),
     Case("region-before-2000", "What were Southern Africa's total exports in 1998?",
          "SELECT sum(trade_value_usd) FROM marts.fct_bilateral_trade WHERE exporter_m49 = 711 AND year = 1998",
          mentions=("customs union",)),

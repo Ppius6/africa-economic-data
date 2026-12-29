@@ -42,3 +42,10 @@ def test_finds_the_country_and_the_year_in_the_query():
     sql = "SELECT sum(exports_usd) FROM marts.fct_country_year WHERE subregion_name = 'Northern Africa' AND year = 2010"
 
     assert "South Sudan" in notes("And the whole region?", sql=sql)[0]
+
+
+@pytest.mark.parametrize("condition", ["country_code = 'SDN'", "country_name = 'Sudan'"])
+def test_works_in_any_language_because_the_query_is_english(condition):
+    sql = f"SELECT exports_usd FROM marts.fct_country_year WHERE {condition} AND year = 2010"
+
+    assert "South Sudan" in notes("Quais foram as exportações do Sudão em 2010?", "O Sudão exportou...", sql)[0]

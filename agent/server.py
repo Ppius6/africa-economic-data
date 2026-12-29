@@ -23,9 +23,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.datastructures import State
 
 from agent import question_log
-from agent.agent import MAX_QUERIES, answer_question, connect_to_model
+from agent.agent import MAX_QUERIES, UNAVAILABLE, Answer, add_usage, answer_question, connect_to_model
 from agent.conversation import Turn
 from agent.database import QueryResult, connect
+from agent.language import translate
 from agent.limits import QuestionLimits
 from agent.schema import describe_schema, first_incomplete_trade_year
 from agent.sql_validator import MAX_SQL_LENGTH
@@ -41,6 +42,8 @@ KEEP_ALIVE_SECONDS = 15
 # Without these, a cache or a proxy may hold the steps back until the answer is ready.
 NO_BUFFERING = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 DATABASE_UNAVAILABLE = "The database is not available. Please try again later."
+FAILED = "Something went wrong. Please try again."
+BUSY = "The assistant is busy. Please try again in a moment."
 
 Question = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_LENGTH)]
@@ -112,7 +115,7 @@ def chat(body: ChatRequest, request: Request) -> ChatResponse:
         return _answer(request.app.state, body)
     except ClickHouseError:
         logger.exception("The database is not available")
-        raise HTTPException(503, DATABASE_UNAVAILABLE) from None
+        raise HTTPException(503, _translated(DATABASE_UNAVAILABLE, request.app.state, body)) from None
 
 
 @app.post("/api/chat/stream")
@@ -139,10 +142,10 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
             logger.info("Stopped, because the visitor left")
         except ClickHouseError:
             logger.exception("The database is not available")
-            send("error", text=DATABASE_UNAVAILABLE)
+            send("error", text=_translated(DATABASE_UNAVAILABLE, state, body))
         except Exception:
             logger.exception("The question failed")
-            send("error", text="Something went wrong. Please try again.")
+            send("error", text=_translated(FAILED, state, body))
 
     async def stream() -> AsyncIterator[str]:
         try:
@@ -167,7 +170,7 @@ def _take_place(request: Request) -> None:
     """Lets the question in, or refuses it when the service is busy or a limit is reached."""
     state = request.app.state
     if not state.free_places.acquire(blocking=False):
-        raise HTTPException(503, "The assistant is busy. Please try again in a moment.")
+        raise HTTPException(503, BUSY)
     refusal = state.limits.refusal(_visitor(request))
     if refusal:
         state.free_places.release()
@@ -196,6 +199,7 @@ def _answer(state: State, body: ChatRequest, on_step: Callable[[str], None] = la
         incomplete_from = first_incomplete_trade_year(state.database)
         answer = answer_question(body.question, state.model, state.database, schema, history, on_step)
         outcome = question_log.outcome_of(answer)
+        text, notes = _in_the_visitors_language(answer, state, body)
     except VisitorLeft:
         outcome = "stopped by the visitor"
         raise
@@ -206,9 +210,31 @@ def _answer(state: State, body: ChatRequest, on_step: Callable[[str], None] = la
         state.free_places.release()
         question_log.record(body.question, bool(body.history), outcome, time.monotonic() - started, answer)
     return ChatResponse(
-        answer=answer.text, answered=answer.answered, queries=answer.queries,
-        notes=answer.notes, suggestions=answer.suggestions,
+        answer=text, answered=answer.answered, queries=answer.queries, notes=notes, suggestions=answer.suggestions,
         tables=[_result_table(result, incomplete_from) for result in answer.results])
+
+
+def _in_the_visitors_language(answer: Answer, state: State, body: ChatRequest) -> tuple[str, list[str]]:
+    """Returns the text and the notes of the answer. The answer keeps the English ones, for the log."""
+    if answer.text == UNAVAILABLE:  # Then the model cannot translate either.
+        return answer.text, answer.notes
+    if answer.answered:
+        # The answer shows its language better than a question such as "And Ghana?" does.
+        notes, usage = translate(answer.notes, [answer.text], state.model)
+        text = answer.text
+    else:
+        (text, *notes), usage = translate([answer.text, *answer.notes], _questions(body), state.model)
+    if usage:
+        add_usage(answer, usage)
+    return text, notes
+
+
+def _translated(message: str, state: State, body: ChatRequest) -> str:
+    return translate([message], _questions(body), state.model)[0][0]
+
+
+def _questions(body: ChatRequest) -> list[str]:
+    return [*(turn.question for turn in body.history), body.question]
 
 
 def _result_table(result: QueryResult, incomplete_from: int) -> ResultTable:
