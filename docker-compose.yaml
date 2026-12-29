@@ -87,6 +87,10 @@ services:
       CLICKHOUSE_PORT: "8123"
       AGENT_CLICKHOUSE_PASSWORD: ${AGENT_CLICKHOUSE_PASSWORD}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      VISITOR_ADDRESS_HEADER: ${VISITOR_ADDRESS_HEADER:-}
+      QUESTION_LOG: /data/questions.db
+    volumes:
+      - agent_data:/data
     ports:
       - "127.0.0.1:${AGENT_PORT:-8000}:8000"
     healthcheck:
@@ -102,3 +106,4 @@ volumes:
   pgdata:
   chdata:
   dagster_home:
+  agent_data:

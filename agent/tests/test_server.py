@@ -1,6 +1,7 @@
 import asyncio
 import json
 import time
+from contextlib import closing
 from threading import Event
 from types import SimpleNamespace
 
@@ -8,7 +9,7 @@ import pytest
 from clickhouse_connect.driver.exceptions import OperationalError
 from fastapi.testclient import TestClient
 
-from agent import server
+from agent import limits, question_log, server
 from agent.agent import Answer
 from agent.conversation import Turn
 from agent.database import QueryResult
@@ -30,13 +31,15 @@ def asked():
 
 
 @pytest.fixture
-def client(monkeypatch, asked):
+def client(monkeypatch, asked, tmp_path):
     """The service with a fake database and a fake agent."""
     def answer_question(question, model, database, schema, history, on_step):
         on_step("Reading your question")
         asked.append((question, schema, history))
         return Answer("It was 2023.", answered=True, queries=[SQL], results=[TRADE, PRICES], input_tokens=100)
 
+    monkeypatch.setenv("QUESTION_LOG", str(tmp_path / "questions.db"))
+    monkeypatch.delenv("VISITOR_ADDRESS_HEADER", raising=False)
     monkeypatch.setattr(server, "connect", lambda: SimpleNamespace(close=lambda: None))
     monkeypatch.setattr(server, "connect_to_model", lambda: None)
     monkeypatch.setattr(server, "describe_schema", lambda database: "THE SCHEMA")
@@ -54,6 +57,12 @@ def stream(client, question="Which year?"):
     """The events that the page receives."""
     response = client.post("/api/chat/stream", json={"question": question})
     return [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line]
+
+
+def logged():
+    """The outcome and the question of everything in the log."""
+    with closing(question_log._connect()) as database, database:
+        return database.execute("SELECT outcome, question FROM questions").fetchall()
 
 
 def test_health(client):
@@ -163,10 +172,55 @@ def test_the_agent_stops_when_the_visitor_leaves(client, monkeypatch):
 
     async def leave_after_the_first_step():
         body = server.ChatRequest(question="Which year?")
-        response = await server.chat_stream(body, SimpleNamespace(app=client.app))
+        response = await server.chat_stream(body, SimpleNamespace(app=client.app, client=SimpleNamespace(host="1.2.3.4")))
         await anext(response.body_iterator)
         await response.body_iterator.aclose()
         left.set()
         assert await asyncio.to_thread(stopped.wait, 5)
 
     asyncio.run(leave_after_the_first_step())
+    for _ in range(100):  # The log entry follows a moment later, from the agent's own thread.
+        if logged():
+            break
+        time.sleep(0.02)
+    assert logged() == [("stopped by the visitor", "Which year?")]
+
+
+def test_limits_the_questions_of_one_visitor(client, monkeypatch, asked):
+    monkeypatch.setattr(limits, "VISITOR_QUESTIONS_PER_MINUTE", 2)
+
+    # More refusals than there are places shows that a refusal gives its place back.
+    statuses = [ask(client).status_code for _ in range(3 + server.MAX_QUESTIONS_AT_ONCE)]
+
+    assert statuses == [200, 200] + [429] * (1 + server.MAX_QUESTIONS_AT_ONCE)
+    assert "wait a minute" in client.post("/api/chat/stream", json={"question": "Which year?"}).json()["detail"]
+    assert len(asked) == len(logged()) == 2
+
+
+@pytest.mark.parametrize("setting, statuses", [("X-Visitor", [200, 200]), (None, [200, 429])])
+def test_trusts_the_address_header_only_when_it_is_set_up(client, monkeypatch, setting, statuses):
+    monkeypatch.setattr(limits, "VISITOR_QUESTIONS_PER_MINUTE", 1)
+    if setting:
+        monkeypatch.setenv("VISITOR_ADDRESS_HEADER", setting)
+
+    responses = [client.post("/api/chat", json={"question": "Which year?"}, headers={"X-Visitor": address})
+                 for address in ("1.1.1.1", "2.2.2.2")]
+
+    assert [response.status_code for response in responses] == statuses
+
+
+def test_logs_answers_and_failures(client, monkeypatch):
+    def fail(database):
+        raise OperationalError("down")
+
+    ask(client, "First?")
+    monkeypatch.setattr(server, "describe_schema", fail)
+    ask(client, "Second?")
+
+    assert logged() == [("answered", "First?"), ("database not available", "Second?")]
+
+
+def test_an_answer_is_given_even_if_it_cannot_be_logged(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("QUESTION_LOG", str(tmp_path))  # A folder, not a file.
+
+    assert ask(client).status_code == 200

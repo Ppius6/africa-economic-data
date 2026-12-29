@@ -58,8 +58,8 @@ export function Composer({ text, placeholder, isWorking, onChange, onSend, onSto
         Data: <Link to="https://data.worldbank.org">World Bank</Link>{" "}
         (<Link to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Link>) and{" "}
         <Link to="https://comtradeplus.un.org">UN Comtrade</Link>. Independent project, not endorsed by either. AI
-        writes the answers, so check important figures. Questions are sent to DeepSeek, so please leave out personal
-        information.
+        writes the answers, so check important figures. Questions are sent to DeepSeek and kept here for 90 days to find
+        mistakes, so please leave out personal information.
       </p>
     </footer>
   );

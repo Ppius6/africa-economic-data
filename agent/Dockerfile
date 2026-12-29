@@ -20,7 +20,7 @@ RUN uv sync --locked --only-group agent
 COPY agent/*.py agent/instructions.md agent/
 COPY --from=page /page/dist agent/frontend/dist
 
-RUN useradd --system agent
+RUN useradd --system agent && mkdir /data && chown agent /data
 USER agent
 
 EXPOSE 8000

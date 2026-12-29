@@ -114,7 +114,15 @@ After changing anything, run `docker compose up -d --build`.
 
 A web page that answers questions about the marts in plain language. A language model writes the SQL, and the code checks that every query only reads the marts and that the figures in the answer came from a query.
 
-It starts with everything else in `docker compose up -d`. It needs the marts, and a `DEEPSEEK_API_KEY` in `.env` (from [platform.deepseek.com](https://platform.deepseek.com)). Open <http://localhost:8000>, or set `AGENT_PORT` in `.env` to use another port. Only your own computer can open it, because it has no login or limit on questions yet.
+It starts with everything else in `docker compose up -d`. It needs the marts, and a `DEEPSEEK_API_KEY` in `.env` (from [platform.deepseek.com](https://platform.deepseek.com)). Open <http://localhost:8000>, or set `AGENT_PORT` in `.env` to use another port. Only your own computer can open it, because it has no login.
+
+Each visitor can ask 10 questions a minute, and everyone together 1,000 a day. Both limits are in `agent/limits.py`.
+
+Every question is logged for 90 days, without names or addresses. To see what people asked, what went wrong and what it cost, run:
+
+```bash
+docker compose exec agent python -m agent.question_log --days 30
+```
 
 After changing the agent, run `docker compose up -d --build agent`. To see changes at once while working on it, run it without Docker, which needs Node:
 

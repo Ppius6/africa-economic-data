@@ -6,6 +6,8 @@ Usage:
 import asyncio
 import json
 import logging
+import os
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,9 +21,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.datastructures import State
 
+from agent import question_log
 from agent.agent import MAX_QUERIES, answer_question, connect_to_model
 from agent.conversation import Turn
 from agent.database import QueryResult, connect
+from agent.limits import QuestionLimits
 from agent.schema import describe_schema, first_incomplete_trade_year
 from agent.sql_validator import MAX_SQL_LENGTH
 
@@ -83,6 +87,7 @@ async def lifespan(app: FastAPI):
     app.state.database = connect()
     app.state.model = connect_to_model()
     app.state.free_places = BoundedSemaphore(MAX_QUESTIONS_AT_ONCE)
+    app.state.limits = QuestionLimits()
     yield
     app.state.database.close()
 
@@ -99,7 +104,7 @@ def health() -> dict[str, str]:
 @app.post("/api/chat")
 def chat(body: ChatRequest, request: Request) -> ChatResponse:
     """Returns the answer when it is ready. This is the simplest way to ask from a script."""
-    _take_place(request.app.state)
+    _take_place(request)
     try:
         return _answer(request.app.state, body)
     except ClickHouseError:
@@ -111,7 +116,7 @@ def chat(body: ChatRequest, request: Request) -> ChatResponse:
 async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
     """Reports each step while the agent works, then sends one result or one error."""
     state = request.app.state
-    _take_place(state)
+    _take_place(request)
     loop = asyncio.get_running_loop()
     events: asyncio.Queue[dict] = asyncio.Queue()
     visitor_left = Event()
@@ -155,22 +160,48 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
     return StreamingResponse(stream(), media_type="text/event-stream", headers=NO_BUFFERING)
 
 
-def _take_place(state: State) -> None:
+def _take_place(request: Request) -> None:
+    """Lets the question in, or refuses it when the service is busy or a limit is reached."""
+    state = request.app.state
     if not state.free_places.acquire(blocking=False):
         raise HTTPException(503, "The assistant is busy. Please try again in a moment.")
+    refusal = state.limits.refusal(_visitor(request))
+    if refusal:
+        state.free_places.release()
+        raise HTTPException(429, refusal)
+
+
+def _visitor(request: Request) -> str:
+    """The visitor's network address.
+
+    Behind a proxy, every connection comes from the proxy, which puts the real address in a
+    header. Anyone can send such a header, so it only counts when the setting names it.
+    """
+    header = os.environ.get("VISITOR_ADDRESS_HEADER")
+    return (header and request.headers.get(header)) or request.client.host
 
 
 def _answer(state: State, body: ChatRequest, on_step: Callable[[str], None] = lambda step: None) -> ChatResponse:
-    """Runs the agent, then gives back the place that _take_place took."""
+    """Runs the agent, gives back the place that _take_place took, and logs the question."""
+    started = time.monotonic()
+    answer, outcome = None, "error"
     try:
         history = [Turn(turn.question, turn.answer, tuple(turn.queries)) for turn in body.history]
         # Reading the schema takes about 25 ms, and doing it each time means that a data refresh
         # needs no restart.
         schema = describe_schema(state.database)
-        answer = answer_question(body.question, state.model, state.database, schema, history, on_step)
         incomplete_from = first_incomplete_trade_year(state.database)
+        answer = answer_question(body.question, state.model, state.database, schema, history, on_step)
+        outcome = question_log.outcome_of(answer)
+    except VisitorLeft:
+        outcome = "stopped by the visitor"
+        raise
+    except ClickHouseError:
+        outcome = "database not available"
+        raise
     finally:
         state.free_places.release()
+        question_log.record(body.question, bool(body.history), outcome, time.monotonic() - started, answer)
     return ChatResponse(
         answer=answer.text, answered=answer.answered, queries=answer.queries,
         tables=[_result_table(result, incomplete_from) for result in answer.results])
