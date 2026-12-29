@@ -98,9 +98,26 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks: [default, online]
     depends_on:
       clickhouse:
         condition: service_healthy
+
+  # Puts the chat page online. It only starts with: docker compose --profile online up -d
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [online]
+    command: tunnel --no-autoupdate run
+    restart: on-failure
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [online]  # This keeps it off the network of the databases and Dagster.
+    depends_on:
+      agent:
+        condition: service_healthy
+
+networks:
+  online:
 
 volumes:
   pgdata:

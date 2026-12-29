@@ -114,7 +114,7 @@ After changing anything, run `docker compose up -d --build`.
 
 A web page that answers questions about the marts in plain language. A language model writes the SQL, and the code checks that every query only reads the marts and that the figures in the answer came from a query.
 
-It starts with everything else in `docker compose up -d`. It needs the marts, and a `DEEPSEEK_API_KEY` in `.env` (from [platform.deepseek.com](https://platform.deepseek.com)). Open <http://localhost:8000>, or set `AGENT_PORT` in `.env` to use another port. Only your own computer can open it, because it has no login.
+It starts with everything else in `docker compose up -d`. It needs the marts, and a `DEEPSEEK_API_KEY` in `.env` (from [platform.deepseek.com](https://platform.deepseek.com)). Open <http://localhost:8000>, or set `AGENT_PORT` in `.env` to use another port. Only your own computer can open it, unless you put it online as described below.
 
 Each visitor can ask 10 questions a minute, and everyone together 1,000 a day. Both limits are in `agent/limits.py`.
 
@@ -136,6 +136,23 @@ Then open <http://localhost:5173>.
 
 - **Tests:** `uv run pytest` from the project root, and `npm test` in `agent/frontend`.
 - **Evaluation:** `uv run python -m agent.evaluation` asks the agent questions with known answers. It calls DeepSeek, so it costs a cent or two.
+
+### Putting the page online
+
+A Cloudflare tunnel gives the page a public address without opening a port on your network. It needs a domain that is on Cloudflare. The page has no login, so anyone with the address can ask questions, within the limits above.
+
+1. In the Cloudflare dashboard, open **Networking > Tunnels** and create a tunnel. Copy only the token from the installation command that it shows: the long text that starts with `eyJ`.
+2. Add these lines to `.env`. Without the second one, all visitors share a single limit of 10 questions a minute.
+
+   ```bash
+   TUNNEL_TOKEN=your_tunnel_token
+   VISITOR_ADDRESS_HEADER=CF-Connecting-IP
+   ```
+
+3. Run `docker compose --profile online up -d --build agent tunnel`, and wait until the dashboard shows the tunnel as connected.
+4. In the tunnel's **Routes** tab, add a **Published application**. Choose the address, and enter `http://agent:8000` as the service URL.
+
+To take the page offline, run `docker compose stop tunnel`. The page is only online while this computer is awake and Docker is running. Cloudflare's quick tunnels, which need no domain, do not suit this page, because they do not support its live progress.
 
 ## Future directions
 
