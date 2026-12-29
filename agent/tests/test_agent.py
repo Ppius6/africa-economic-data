@@ -123,7 +123,7 @@ def test_an_answer_that_stays_wrong_is_not_shown(ask):
     answer = ask(model, TRADE)
 
     assert (answer.text, answer.answered) == (NO_ANSWER, False)
-    assert len(model.requests) == 3
+    assert len(model.requests) == 4  # Two answers with one correction, and the second attempt.
 
 
 def test_a_rejected_figure_must_be_worked_out_by_a_query(ask):
@@ -143,6 +143,34 @@ def test_asks_for_a_second_look_at_a_figure_of_another_country_but_does_not_refu
 
     assert answer.answered
     assert "this belongs to Kenya, not Ghana" in model.requests[2]["messages"][-1]["content"]
+
+
+def test_a_failed_attempt_is_repeated_with_thinking(ask):
+    wrong = reply("It was US$89.9 billion.")
+    model = FakeModel(reply(calls=[query()]), wrong, wrong, reply(calls=[query()]), reply("It was US$88.2 billion."))
+
+    answer = ask(model, TRADE, TRADE)
+
+    assert (answer.text, answer.queries, answer.output_tokens) == ("It was US$88.2 billion.", [SQL], 50)
+    assert [request["extra_body"]["thinking"]["type"] for request in model.requests] == ["disabled"] * 3 + ["enabled"] * 2
+    # DeepSeek refuses "required" together with thinking.
+    assert model.requests[3]["tool_choice"] == "auto"
+    assert len(model.requests[3]["messages"]) == 2  # It starts again from the question.
+
+
+def test_a_question_about_something_else_is_not_repeated(ask):
+    model = FakeModel(reply(calls=[query()]), reply("I cannot help with that."))
+
+    assert ask(model, NO_SOURCE).text == NO_ANSWER
+    assert len(model.requests) == 2
+
+
+def test_a_failed_attempt_is_not_repeated_when_little_time_is_left(ask, monkeypatch):
+    monkeypatch.setattr(agent, "SECONDS_FOR_SECOND_ATTEMPT", agent.MAX_SECONDS + 1)
+    model = FakeModel(reply(calls=[query()]), reply("It was US$89.9 billion."))
+
+    assert not ask(model, TRADE).answered
+    assert len(model.requests) == 3
 
 
 def test_a_failed_last_query_does_not_discard_a_supported_answer(ask):

@@ -18,6 +18,7 @@ export interface Result {
   answered: boolean;
   queries: string[];
   tables: ResultTable[];
+  notes: string[];
   suggestions: string[];
 }
 

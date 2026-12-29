@@ -17,6 +17,7 @@ from clickhouse_connect.driver.client import Client
 from openai import OpenAI, OpenAIError
 
 from agent.conversation import Turn, conversation_messages
+from agent.coverage import coverage_notes
 from agent.database import QueryResult, run_query
 from agent.figures import misattributed_figures, results_behind, unsupported_figures
 from agent.suggestions import split_suggestions
@@ -29,6 +30,10 @@ MAX_QUERIES = 15
 MAX_SECONDS = 90
 MODEL_CALL_SECONDS = 20  # A normal call takes 1 to 5 seconds.
 MODEL_CALL_ATTEMPTS = 4
+# The second attempt lets the model think before it writes, which is slower but more careful.
+THINKING_CALL_SECONDS = 40
+THINKING_OUTPUT_TOKENS = 6_000  # The thinking counts as output too.
+SECONDS_FOR_SECOND_ATTEMPT = 40
 FIRST_RETRY_WAIT_SECONDS = 1  # The wait doubles after each failure: 1, 2, then 4 seconds.
 MAX_OUTPUT_TOKENS = 1_500
 
@@ -66,6 +71,7 @@ class Answer:
     answered: bool  # False when the text is one of the fixed messages above.
     queries: list[str] = field(default_factory=list)
     results: list[QueryResult] = field(default_factory=list)  # Only those behind the figures.
+    notes: list[str] = field(default_factory=list)  # What the reader must know about the figures.
     suggestions: list[str] = field(default_factory=list)  # Questions to ask next.
     input_tokens: int = 0
     cached_tokens: int = 0
@@ -79,7 +85,33 @@ def answer_question(
     question: str, model: OpenAI, database: Client, schema: str, history: Sequence[Turn] = (),
     on_step: Callable[[str], None] = lambda step: None,
 ) -> Answer:
-    """Answers one question. It calls on_step with a short text before each part of the work."""
+    """Answers one question. It calls on_step with a short text before each part of the work.
+
+    Most questions need no thinking, and it makes every answer slower. So only a question that
+    fails gets a second attempt with it. That attempt starts from the question again, so that it
+    does not build on the mistakes of the first.
+    """
+    deadline = time.monotonic() + MAX_SECONDS
+    first, may_succeed = _try_to_answer(question, model, database, schema, history, on_step, deadline)
+    if not may_succeed or deadline - time.monotonic() < SECONDS_FOR_SECOND_ATTEMPT:
+        return first
+
+    logger.warning("Trying again with thinking")
+    on_step("Thinking it through")
+    second, _ = _try_to_answer(question, model, database, schema, history, on_step, deadline, thinking=True)
+    second.input_tokens += first.input_tokens
+    second.cached_tokens += first.cached_tokens
+    second.output_tokens += first.output_tokens
+    if second.text == UNAVAILABLE:
+        second.text = first.text
+    return second
+
+
+def _try_to_answer(
+    question: str, model: OpenAI, database: Client, schema: str, history: Sequence[Turn],
+    on_step: Callable[[str], None], deadline: float, thinking: bool = False,
+) -> tuple[Answer, bool]:
+    """Returns the answer, and whether another attempt may do better."""
     # The part that never changes comes first, so the provider can reuse it from its cache.
     messages = [
         {"role": "system", "content": INSTRUCTIONS.replace("{schema}", schema)},
@@ -90,14 +122,14 @@ def answer_question(
     answer = Answer(text=NO_ANSWER, answered=False)
     results: list[QueryResult] = []
     correction_requested = must_query = False
-    deadline = time.monotonic() + MAX_SECONDS
 
-    on_step("Reading your question")
+    if not thinking:
+        on_step("Reading your question")
     while time.monotonic() < deadline:
-        response = _call_model(model, messages, _tool_choice(len(results), must_query), deadline)
+        response = _call_model(model, messages, _tool_choice(len(results), must_query), deadline, thinking)
         if response is None:
             answer.text = UNAVAILABLE
-            return answer
+            return answer, False
 
         must_query = False
         _add_usage(answer, response.usage)
@@ -108,7 +140,10 @@ def answer_question(
             if not text or not has_data:
                 nothing_found = results and all(result.status == "empty" for result in results)
                 answer.text = NO_DATA if nothing_found else NO_ANSWER
-                return answer
+                # Text without data and without a failed query means that the question is about
+                # something else, and thinking does not change that.
+                went_wrong = not text or any(result.status == "error" for result in results)
+                return answer, went_wrong and not nothing_found
 
             unsupported = unsupported_figures(text, results, " ".join(questions))
             misattributed = misattributed_figures(text, results, " ".join(questions))
@@ -118,16 +153,19 @@ def answer_question(
                 answer.text, answer.answered = text, True
                 answer.results = results_behind(text, results)
                 answer.suggestions = suggestions
-                return answer
+                tables = {table for result in answer.results for table in result.source_tables}
+                answer.notes = coverage_notes(question, text, answer.queries, tables)
+                return answer, False
 
             logger.warning("Figures not in any result: %s, or of another country: %s", unsupported, misattributed)
             if correction_requested:
-                return answer
+                return answer, True
             correction_requested = True
             # Without a new query, the model tends to pick another figure that it already has.
             must_query = bool(unsupported)
             on_step("Checking the figures")
-            messages.append({"role": "assistant", "content": text})
+            # When the model thinks, DeepSeek wants its reasoning back, which is part of the message.
+            messages.append({**choice.message.model_dump(exclude_none=True), "content": text})
             messages.append({
                 "role": "user",
                 "content": CORRECTION_REQUEST.format(figures=", ".join([*unsupported, *misattributed])),
@@ -149,10 +187,18 @@ def answer_question(
             messages.append({"role": "user", "content": FINAL_ANSWER_REQUEST})
 
     logger.warning("Out of time after %d queries", len(results))
-    return answer
+    return answer, False
 
-def _call_model(model: OpenAI, messages: list[dict], tool_choice: str, deadline: float):
+def _call_model(model: OpenAI, messages: list[dict], tool_choice: str, deadline: float, thinking: bool):
     """Returns the model's response, or None if every attempt failed or time ran out."""
+    if thinking:
+        # DeepSeek refuses "required" together with thinking.
+        options = {"tool_choice": "none" if tool_choice == "none" else "auto", "max_tokens": THINKING_OUTPUT_TOKENS,
+                   "extra_body": {"thinking": {"type": "enabled"}, "reasoning_effort": "low"}}
+    else:
+        options = {"tool_choice": tool_choice, "max_tokens": MAX_OUTPUT_TOKENS,
+                   "extra_body": {"thinking": {"type": "disabled"}}}
+    call_seconds = THINKING_CALL_SECONDS if thinking else MODEL_CALL_SECONDS
     for attempt in range(1, MODEL_CALL_ATTEMPTS + 1):
         if attempt > 1:
             time.sleep(FIRST_RETRY_WAIT_SECONDS * 2 ** (attempt - 2))
@@ -164,10 +210,8 @@ def _call_model(model: OpenAI, messages: list[dict], tool_choice: str, deadline:
                 model=os.environ.get("LLM_MODEL", DEFAULT_MODEL),
                 messages=messages,
                 tools=[RUN_SQL_TOOL],
-                tool_choice=tool_choice,
-                max_tokens=MAX_OUTPUT_TOKENS,
-                timeout=min(MODEL_CALL_SECONDS, seconds_left),
-                extra_body={"thinking": {"type": "disabled"}},
+                timeout=min(call_seconds, seconds_left),
+                **options,
             )
         except OpenAIError as exc:
             logger.warning("Model call %d failed: %s", attempt, exc)

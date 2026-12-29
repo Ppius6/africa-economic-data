@@ -37,7 +37,7 @@ def client(monkeypatch, asked, tmp_path):
         on_step("Reading your question")
         asked.append((question, schema, history))
         return Answer("It was 2023.", answered=True, queries=[SQL], results=[TRADE, PRICES],
-                      suggestions=["And in 2022?"], input_tokens=100)
+                      notes=["It includes South Sudan."], suggestions=["And in 2022?"], input_tokens=100)
 
     monkeypatch.setenv("QUESTION_LOG", str(tmp_path / "questions.db"))
     monkeypatch.delenv("VISITOR_ADDRESS_HEADER", raising=False)
@@ -76,7 +76,7 @@ def test_returns_the_answer_and_its_queries(client, asked):
     assert response.status_code == 200
     assert response.json() == {
         "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES,
-        "suggestions": ["And in 2022?"]}
+        "notes": ["It includes South Sudan."], "suggestions": ["And in 2022?"]}
     assert asked == [("Which year?", "THE SCHEMA", [])]
 
 
@@ -132,7 +132,7 @@ def test_streams_the_steps_and_then_the_result(client):
     assert stream(client) == [
         {"type": "step", "text": "Reading your question"},
         {"type": "result", "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES,
-        "suggestions": ["And in 2022?"]},
+        "notes": ["It includes South Sudan."], "suggestions": ["And in 2022?"]},
     ]
 
 
@@ -227,3 +227,10 @@ def test_an_answer_is_given_even_if_it_cannot_be_logged(client, monkeypatch, tmp
     monkeypatch.setenv("QUESTION_LOG", str(tmp_path))  # A folder, not a file.
 
     assert ask(client).status_code == 200
+
+
+@pytest.mark.parametrize("column, incomplete_from", [("exports_usd_billion", 2024), ("population_million", None)])
+def test_only_the_trade_in_the_country_table_is_incomplete(column, incomplete_from):
+    result = QueryResult("ok", ["year", column], [[2024, 1.0]], source_tables=["marts.fct_country_year"])
+
+    assert server._result_table(result, 2024).incomplete_from == incomplete_from

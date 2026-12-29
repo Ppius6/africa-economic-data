@@ -13,6 +13,7 @@ PRODUCT_EXPORTS = EXPORTS.replace("fct_bilateral_trade", "fct_bilateral_product_
 PRODUCT_IMPORTS = IMPORTS.replace("fct_bilateral_trade", "fct_bilateral_product_trade")
 LATEST = "SELECT argMax(value, year), max(year) FROM marts.fct_economic_indicator WHERE value IS NOT NULL"
 
+SUDAN = "exporter_m49"  # 736 is Sudan until 2011, 729 is Sudan since then, and 728 is South Sudan.
 EAST_AFRICA = "SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name = 'Eastern Africa'"
 
 
@@ -197,6 +198,17 @@ CASES = [
          "FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
          "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 WHERE e.iso3 = 'KEN' AND i.iso3 = 'UGA'",
          percentage_first=True),
+    # Changes of territory. The reported change comes first, then the one for the same territory.
+    Case("sudan-split", "How did Sudan's exports change between 2010 and 2013?",
+         f"WITH ({SUDAN} = 736) AS before, ({SUDAN} = 729) AS sudan, ({SUDAN} IN (728, 729)) AS both "
+         "SELECT 100 * (1 - sumIf(trade_value_usd, sudan AND year = 2013) / sumIf(trade_value_usd, before AND year = 2010)), "
+         "100 * (1 - sumIf(trade_value_usd, both AND year = 2013) / sumIf(trade_value_usd, before AND year = 2010)) "
+         "FROM marts.fct_bilateral_trade",
+         mentions=("South Sudan",)),
+    Case("ethiopia-split", "How did Ethiopia's exports change between 1991 and 2000?", mentions=("Eritrea",)),
+    Case("region-before-2000", "What were Southern Africa's total exports in 1998?",
+         "SELECT sum(trade_value_usd) FROM marts.fct_bilateral_trade WHERE exporter_m49 = 711 AND year = 1998",
+         mentions=("customs union",)),
     Case("name-written-differently", "What was Somalia's population in 2023?",
          "SELECT value FROM marts.fct_economic_indicator "
          "WHERE indicator_code = 'SP.POP.TOTL' AND year = 2023 AND country_code = 'SOM'"),

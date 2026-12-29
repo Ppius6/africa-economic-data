@@ -48,6 +48,8 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 | `fct_bilateral_trade` | Year × exporter × importer | Comtrade |
 | `dim_hs_chapter` | HS chapter, with its HS section | Comtrade products |
 | `fct_bilateral_product_trade` | Year × exporter × importer × HS chapter | Comtrade products |
+| `fct_country_partner_trade` | African country × partner × year, with names | Comtrade |
+| `fct_country_year` | African country × year: population, GDP and total trade | Comtrade |
 
 ## Key design decisions
 

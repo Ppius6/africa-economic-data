@@ -74,7 +74,8 @@ def comtrade_postgres_dbt_assets(
 
 @dbt_assets(
     manifest=dbt_project.manifest_path,
-    select="dim_trade_area dim_hs_chapter fct_bilateral_trade bridge_area_country fct_bilateral_product_trade",
+    select="dim_trade_area dim_hs_chapter fct_bilateral_trade bridge_area_country fct_bilateral_product_trade "
+           "fct_country_partner_trade fct_country_year",
     name="comtrade_clickhouse_dbt_assets",
     dagster_dbt_translator=BridgeDbtTranslator(),
 )

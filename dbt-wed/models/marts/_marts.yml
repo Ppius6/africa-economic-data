@@ -428,3 +428,127 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [year, exporter_m49, importer_m49, hs_chapter]
+
+  - name: fct_country_partner_trade
+    description: >
+      One row per African country x partner x year, seen from the country's side, with names included. Use it for a country's trade
+      with one partner and for its largest customers and suppliers. No joins are needed. Trade between two African countries
+      appears twice, once from each side.
+    config:
+      contract:
+        enforced: true
+      meta:
+        dagster:
+          group: comtrade
+    columns:
+      - name: country_code
+        data_type: String
+        description: ISO3 code of the African country.
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_code
+      - name: country_name
+        data_type: String
+        description: The country's current name.
+      - name: region_name
+        data_type: String
+        description: The country's World Bank region, as in dim_country.
+      - name: subregion_name
+        data_type: String
+        description: The part of Africa the country is in, as the UN defines it, as in dim_country.
+      - name: year
+        data_type: Int32
+        description: Calendar year of the trade. The latest two years are incomplete, because countries report late.
+        tests: [not_null]
+      - name: partner_code
+        data_type: String
+        description: ISO3 code of the partner, or its Comtrade M49 code if it is not a country. Old and new codes of one country are combined.
+      - name: partner_name
+        data_type: String
+        description: Name of the partner as Comtrade writes it.
+      - name: partner_type
+        data_type: LowCardinality(String)
+        description: What the partner is. Keep only 'country' when ranking partners, but not for a total or a share.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['country', 'world', 'customs_union', 'group', 'other_area']
+      - name: partner_is_african
+        data_type: Bool
+        description: True when the partner is one of the 54 African countries, or the Southern African Customs Union before 2000.
+      - name: exports_usd
+        data_type: Float64
+        description: What the country sold to the partner (US$). 0 if no exports were recorded.
+      - name: imports_usd
+        data_type: Float64
+        description: What the country bought from the partner (US$). 0 if no imports were recorded.
+      - name: trade_balance_usd
+        data_type: Float64
+        description: Exports minus imports with this partner (US$). Negative for a deficit.
+      - name: trade_coverage
+        data_type: String
+        description: What the country's trade figures cover when that differs from the country today, such as 'Includes South Sudan' for Sudan until 2011. Empty otherwise.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_code, partner_code, year]
+
+  - name: fct_country_year
+    description: >
+      One row per African country x year with its population, GDP and total goods trade, with names included. Use it for a country's
+      or a region's total exports, imports and trade balance, for trade as a share of GDP, and for population or GDP of a region.
+      No joins are needed. For a region, sum the parts before dividing: sum(gdp_usd) / sum(population).
+    config:
+      contract:
+        enforced: true
+      meta:
+        dagster:
+          group: comtrade
+    columns:
+      - name: country_code
+        data_type: String
+        description: ISO3 country code.
+        tests: [not_null]
+      - name: country_name
+        data_type: String
+        description: The country's current name.
+      - name: region_name
+        data_type: String
+        description: The country's World Bank region, as in dim_country.
+      - name: subregion_name
+        data_type: String
+        description: The part of Africa the country is in, as the UN defines it, as in dim_country.
+      - name: year
+        data_type: Int32
+        description: Calendar year. Trade in the latest two years is incomplete, because countries report late.
+        tests: [not_null]
+      - name: population
+        data_type: Nullable(Float64)
+        description: Number of people.
+      - name: gdp_usd
+        data_type: Nullable(Float64)
+        description: GDP in current US$. NULL if the World Bank has no figure.
+      - name: exports_usd
+        data_type: Nullable(Float64)
+        description: Goods exports to all partners (US$). NULL before 2000 for Botswana, Eswatini, Lesotho, Namibia and South Africa, whose trade was reported together as a customs union, before 1993 for Eritrea and before 2012 for South Sudan.
+      - name: imports_usd
+        data_type: Nullable(Float64)
+        description: Goods imports from all partners (US$). NULL in the same years as exports_usd.
+      - name: trade_balance_usd
+        data_type: Nullable(Float64)
+        description: Exports minus imports (US$). Negative for a deficit.
+      - name: exports_to_africa_usd
+        data_type: Nullable(Float64)
+        description: The part of exports_usd that went to other African countries.
+      - name: imports_from_africa_usd
+        data_type: Nullable(Float64)
+        description: The part of imports_usd that came from other African countries.
+      - name: trade_coverage
+        data_type: String
+        description: What the country's trade figures cover when that differs from the country today, such as 'Includes South Sudan' for Sudan until 2011. Empty otherwise.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_code, year]

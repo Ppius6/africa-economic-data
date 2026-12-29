@@ -2,10 +2,11 @@ import { type ReactNode, useState } from "react";
 import type { Result } from "./api";
 import { Results } from "./Results";
 
-export function Answer({ answer, queries, tables }: Result) {
+export function Answer({ answer, notes, queries, tables }: Result) {
   return (
     <article className="answer">
       <FormattedText text={answer} />
+      {notes.map((note) => <p key={note} className="caution"><strong>Note:</strong> {note}</p>)}
       <Results tables={tables} />
       {queries.length > 0 && <SqlBlock queries={queries} />}
     </article>

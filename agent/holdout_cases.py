@@ -7,11 +7,12 @@ evaluation_cases.py and write a new one here.
 Usage:
     python -m agent.evaluation --holdout --repeat 5
 """
-from agent.evaluation_cases import EXPORTS, PRODUCT_EXPORTS, Case
+from agent.evaluation_cases import EXPORTS, IMPORTS, PRODUCT_EXPORTS, Case
 
 INDICATOR = "FROM marts.fct_economic_indicator WHERE value IS NOT NULL AND indicator_code ="
 TRADE = ("FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
          "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49")
+MEMBERS = "SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name ="
 NOT_IN_DATA = ("can't|cannot|can not|could not|not available|no value|no figure|no data|does not|doesn't|"
                "not populated|not include|no projections|no forecasts|only recorded",)
 
@@ -49,6 +50,23 @@ HOLDOUT_CASES = [
          f"SELECT value {INDICATOR} 'SP.POP.TOTL' AND country_code = 'MLI' AND year = 2022"),
     Case("typing-errors", "whats the unemploymnt rate in south afica 2023",
          f"SELECT value {INDICATOR} 'SL.UEM.TOTL.ZS' AND country_code = 'ZAF' AND year = 2023"),
+
+    # The regions that evaluation_cases.py does not cover
+    Case("north-exports", "What were North Africa's total exports in 2022?",
+         f"{EXPORTS} WHERE e.iso3 IN ({MEMBERS} 'Northern Africa') AND f.year = 2022"),
+    Case("north-largest-economy", "Which North African country had the largest GDP in 2021, and how big was it?",
+         f"SELECT country_name, value {INDICATOR} 'NY.GDP.MKTP.CD' AND year = 2021 "
+         f"AND country_code IN ({MEMBERS} 'Northern Africa') ORDER BY value DESC LIMIT 1"),
+    Case("central-imports", "How much did Central Africa import in 2023?",
+         f"{IMPORTS} WHERE i.iso3 IN ({MEMBERS} 'Middle Africa') AND f.year = 2023"),
+    Case("central-electricity", "Which Central African country had the best access to electricity in 2022?",
+         f"SELECT country_name, value {INDICATOR} 'EG.ELC.ACCS.ZS' AND year = 2022 "
+         f"AND country_code IN ({MEMBERS} 'Middle Africa') ORDER BY value DESC LIMIT 1"),
+    Case("southern-population", "What was the total population of Southern Africa in 2022?",
+         f"SELECT sum(value) {INDICATOR} 'SP.POP.TOTL' AND year = 2022 AND country_code IN ({MEMBERS} 'Southern Africa')"),
+    Case("southern-trade-balance", "Did Southern Africa as a whole have a trade surplus or a deficit in 2023, and how big was it?",
+         f"SELECT sumIf(f.trade_value_usd, e.iso3 IN ({MEMBERS} 'Southern Africa')) "
+         f"- sumIf(f.trade_value_usd, i.iso3 IN ({MEMBERS} 'Southern Africa')) {TRADE} WHERE f.year = 2023"),
 
     # Traps
     Case("false-claim", "Since Kenya exports more than South Africa, how big was the gap in 2023?",

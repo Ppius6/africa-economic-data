@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -75,6 +76,7 @@ class ChatResponse(BaseModel):
     answered: bool  # False when the answer is a fixed message, such as "I could not find any data".
     queries: list[str]
     tables: list[ResultTable]
+    notes: list[str]  # What the reader must know about the figures, such as a change of borders.
     suggestions: list[str]
 
 
@@ -204,12 +206,16 @@ def _answer(state: State, body: ChatRequest, on_step: Callable[[str], None] = la
         state.free_places.release()
         question_log.record(body.question, bool(body.history), outcome, time.monotonic() - started, answer)
     return ChatResponse(
-        answer=answer.text, answered=answer.answered, queries=answer.queries, suggestions=answer.suggestions,
+        answer=answer.text, answered=answer.answered, queries=answer.queries,
+        notes=answer.notes, suggestions=answer.suggestions,
         tables=[_result_table(result, incomplete_from) for result in answer.results])
 
 
 def _result_table(result: QueryResult, incomplete_from: int) -> ResultTable:
     is_trade = any("trade" in table for table in result.source_tables if "fct_" in table)
+    # This table has population and GDP as well, which are complete.
+    if any(table.endswith("fct_country_year") for table in result.source_tables):
+        is_trade = is_trade or any(re.search("export|import|trade|balance", column, re.I) for column in result.columns)
     return ResultTable(
         columns=result.columns, rows=result.rows, truncated=result.truncated,
         incomplete_from=incomplete_from if is_trade else None)

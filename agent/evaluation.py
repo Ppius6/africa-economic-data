@@ -28,7 +28,7 @@ INTERNAL_TERMS = ("marts.", "fct_", "dim_", "trade_value_usd", "DSML")
 
 def problems(case: Case, answer: Answer, expected: list) -> list[str]:
     """Returns what is wrong with the answer. An empty list means that it passed."""
-    text = _plain(answer.text)
+    text = _plain(" ".join([answer.text, *answer.notes]))  # A person reads the notes as well.
     found = []
 
     if expected and not answer.answered:

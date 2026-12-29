@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { fetchAnswer, readEvents, type Turn } from "./api";
 
-const RESULT = { type: "result", answer: "Côte d'Ivoire.", answered: true, queries: [], tables: [], suggestions: [] };
+const RESULT = { type: "result", answer: "Côte d'Ivoire.", answered: true, queries: [], tables: [], notes: [], suggestions: [] };
 
 /** A response body that arrives in pieces of the given number of bytes. */
 function bodyOf(text: string, size = 1000) {
