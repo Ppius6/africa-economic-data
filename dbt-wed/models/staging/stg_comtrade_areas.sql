@@ -24,7 +24,7 @@ african_countries as (
 flattened as (
     select
         partner_code as m49_code,
-        raw_record ->> 'text' as area_name,
+        trim(raw_record ->> 'text') as area_name,
         nullif(trim(raw_record ->> 'PartnerCodeIsoAlpha3'), '') as comtrade_iso3,
         (raw_record ->> 'isGroup')::boolean as is_group,
         (raw_record ->> 'entryEffectiveDate')::date as valid_from,

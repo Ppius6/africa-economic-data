@@ -58,6 +58,10 @@ models:
         description: Always NULL in the current data — WDI doesn't populate this field for any indicator in scope.
       - name: category
         description: WDI's own topic grouping, taken from the first entry in the indicator's own topics metadata.
+        tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "= trim(category)"
 
   - name: stg_wdi_indicators
     description: One row per country-indicator-year observation, unpivoted from raw WDI API response.

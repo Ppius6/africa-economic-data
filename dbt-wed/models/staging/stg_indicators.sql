@@ -9,7 +9,7 @@ first_topic as (
         raw_record ->> 'name' as indicator_name,
         nullif(raw_record ->> 'unit', '') as unit,
         (
-            select topic ->> 'value'
+            select trim(topic ->> 'value')
             from jsonb_array_elements(raw_record -> 'topics') as topic
             limit 1
         ) as category
