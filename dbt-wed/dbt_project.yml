@@ -43,6 +43,9 @@ models:
       +materialized: table
       +schema: marts
       +tags: ['clickhouse']
+      +persist_docs:
+        relation: true
+        columns: true
 
 seeds:
   dbt_project:

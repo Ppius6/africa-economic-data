@@ -152,8 +152,12 @@ models:
         tests: [unique, not_null]
       - name: area_name
         data_type: LowCardinality(String)
+        description: >
+          Area name as Comtrade writes it.
       - name: area_type
         data_type: LowCardinality(String)
+        description: >
+          One of country, world, customs_union, group or other_area (for example 'Areas, nes' or bunkers).
         tests:
           - accepted_values:
               arguments:
@@ -163,10 +167,16 @@ models:
         description: ISO3 for countries; NULL for other areas.
       - name: is_in_scope
         data_type: Bool
+        description: >
+          True for the pipeline's 54 African countries, including their older codes, and for the Southern African Customs Union (711).
       - name: valid_from
         data_type: Nullable(Date32)
+        description: >
+          First date Comtrade used this code.
       - name: valid_to
         data_type: Nullable(Date32)
+        description: >
+          Last date Comtrade used this code. NULL if it is still in use.
       - name: member_iso3
         data_type: Array(LowCardinality(String))
         description: Countries the area stands for.
@@ -182,6 +192,8 @@ models:
     columns:
       - name: m49_code
         data_type: Int32
+        description: >
+          Comtrade M49 area code. Join key to dim_trade_area and the trade facts.
         tests:
           - relationships:
               arguments:
@@ -189,6 +201,8 @@ models:
                 field: m49_code
       - name: iso3
         data_type: LowCardinality(String)
+        description: >
+          ISO3 code of a country the area stands for. Join key to dim_country.country_code. Do not sum trade through this table, because area 711 would be counted once per member.
         tests:
           - not_null
           - relationships:
@@ -202,6 +216,8 @@ models:
         description: True when the area's trade is shared between several countries (the customs union).
       - name: is_in_scope
         data_type: Bool
+        description: >
+          True if the area is in the pipeline's scope. See dim_trade_area.is_in_scope.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -218,9 +234,13 @@ models:
     columns:
       - name: year
         data_type: Int32
+        description: >
+          Calendar year of the trade. The latest two years are incomplete, because countries report late.
         tests: [not_null]
       - name: exporter_m49
         data_type: Int32
+        description: >
+          Comtrade M49 area code of the exporter. Join key to dim_trade_area.m49_code. A few countries have two codes over time (Ethiopia 230 and 231, Sudan 736 and 729), so filter by dim_trade_area.iso3 rather than by one code.
         tests:
           - relationships:
               arguments:
@@ -228,6 +248,8 @@ models:
                 field: m49_code
       - name: importer_m49
         data_type: Int32
+        description: >
+          Comtrade M49 area code of the importer. Join key to dim_trade_area.m49_code. A few countries have two codes over time (Ethiopia 230 and 231, Sudan 736 and 729), so filter by dim_trade_area.iso3 rather than by one code.
         tests:
           - relationships:
               arguments:
@@ -253,18 +275,28 @@ models:
                 values: ['importer', 'exporter']
       - name: importer_value_basis
         data_type: LowCardinality(Nullable(String))
+        description: >
+          How the importer valued its figure: CIF (includes freight and insurance) or FOB (does not). NULL if the importer did not report this flow, or the basis is unknown.
       - name: reported_by
         data_type: LowCardinality(String)
+        description: >
+          Which ends reported this flow: both, exporter_only or importer_only.
         tests:
           - accepted_values:
               arguments:
                 values: ['both', 'exporter_only', 'importer_only']
       - name: is_intra_african
         data_type: Bool
+        description: >
+          True when both the exporter and the importer are in the pipeline's scope of 54 African countries.
       - name: exporter_hs_edition
         data_type: LowCardinality(Nullable(String))
+        description: >
+          HS edition the exporter reported in: H0 (1988/92), H1 (1996), H2 (2002), H3 (2007), H4 (2012), H5 (2017) or H6 (2022). NULL if the exporter did not report this flow.
       - name: importer_hs_edition
         data_type: LowCardinality(Nullable(String))
+        description: >
+          HS edition the importer reported in: H0 (1988/92), H1 (1996), H2 (2002), H3 (2007), H4 (2012), H5 (2017) or H6 (2022). NULL if the importer did not report this flow.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -295,6 +327,8 @@ models:
         description: Section in Roman numerals, as the WCO writes it ('n/a' for chapter 99).
       - name: section_name
         data_type: String
+        description: >
+          Name of the WCO section the chapter belongs to.
 
   - name: fct_bilateral_product_trade
     description: >
@@ -309,9 +343,13 @@ models:
     columns:
       - name: year
         data_type: Int32
+        description: >
+          Calendar year of the trade. The latest two years are incomplete, because countries report late.
         tests: [not_null]
       - name: exporter_m49
         data_type: Int32
+        description: >
+          Comtrade M49 area code of the exporter. Join key to dim_trade_area.m49_code. A few countries have two codes over time (Ethiopia 230 and 231, Sudan 736 and 729), so filter by dim_trade_area.iso3 rather than by one code.
         tests:
           - relationships:
               arguments:
@@ -319,6 +357,8 @@ models:
                 field: m49_code
       - name: importer_m49
         data_type: Int32
+        description: >
+          Comtrade M49 area code of the importer. Join key to dim_trade_area.m49_code. A few countries have two codes over time (Ethiopia 230 and 231, Sudan 736 and 729), so filter by dim_trade_area.iso3 rather than by one code.
         tests:
           - relationships:
               arguments:
@@ -326,6 +366,8 @@ models:
                 field: m49_code
       - name: hs_chapter
         data_type: LowCardinality(String)
+        description: >
+          2-digit HS chapter, e.g. '27'. Always two characters, so chapter 9 is '09'. Join key to dim_hs_chapter.
         tests:
           - relationships:
               arguments:
@@ -353,18 +395,28 @@ models:
                 values: ['importer', 'exporter']
       - name: importer_value_basis
         data_type: LowCardinality(Nullable(String))
+        description: >
+          How the importer valued its figure: CIF (includes freight and insurance) or FOB (does not). NULL if the importer did not report this flow, or the basis is unknown.
       - name: reported_by
         data_type: LowCardinality(String)
+        description: >
+          Which ends reported this flow: both, exporter_only or importer_only.
         tests:
           - accepted_values:
               arguments:
                 values: ['both', 'exporter_only', 'importer_only']
       - name: is_intra_african
         data_type: Bool
+        description: >
+          True when both the exporter and the importer are in the pipeline's scope of 54 African countries.
       - name: exporter_hs_edition
         data_type: LowCardinality(Nullable(String))
+        description: >
+          HS edition the exporter reported in: H0 (1988/92), H1 (1996), H2 (2002), H3 (2007), H4 (2012), H5 (2017) or H6 (2022). NULL if the exporter did not report this flow.
       - name: importer_hs_edition
         data_type: LowCardinality(Nullable(String))
+        description: >
+          HS edition the importer reported in: H0 (1988/92), H1 (1996), H2 (2002), H3 (2007), H4 (2012), H5 (2017) or H6 (2022). NULL if the importer did not report this flow.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

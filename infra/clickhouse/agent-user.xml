@@ -1,0 +1,35 @@
+<clickhouse>
+    <profiles>
+        <agent_readonly>
+            <!-- 2 = reads only, but a client may still set harmless options. 1 would block those too. -->
+            <readonly>2</readonly>
+            <max_execution_time>30</max_execution_time>
+            <max_memory_usage>1000000000</max_memory_usage>
+            <max_rows_to_read>50000000</max_rows_to_read>
+            <max_result_bytes>1000000</max_result_bytes>
+
+            <!-- Without these, the session could raise its own limits. -->
+            <constraints>
+                <max_execution_time><readonly/></max_execution_time>
+                <max_memory_usage><readonly/></max_memory_usage>
+                <max_rows_to_read><readonly/></max_rows_to_read>
+                <max_result_bytes><readonly/></max_result_bytes>
+                <read_overflow_mode><readonly/></read_overflow_mode>
+                <result_overflow_mode><readonly/></result_overflow_mode>
+                <timeout_overflow_mode><readonly/></timeout_overflow_mode>
+            </constraints>
+        </agent_readonly>
+    </profiles>
+
+    <users>
+        <ai_agent>
+            <password from_env="AGENT_CLICKHOUSE_PASSWORD"/>
+            <profile>agent_readonly</profile>
+            <quota>default</quota>
+            <networks><ip>::/0</ip></networks>
+            <grants>
+                <query>GRANT SELECT ON marts.*</query>
+            </grants>
+        </ai_agent>
+    </users>
+</clickhouse>

@@ -49,12 +49,14 @@ services:
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      AGENT_CLICKHOUSE_PASSWORD: ${AGENT_CLICKHOUSE_PASSWORD:?set it in .env}
     ports:
       - "8123:8123"
       - "9000:9000"
     volumes:
       - chdata:/var/lib/clickhouse
       - ./infra/clickhouse/init.sh:/docker-entrypoint-initdb.d/init.sh
+      - ./infra/clickhouse/agent-user.xml:/etc/clickhouse-server/users.d/agent-user.xml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:8123/ping || exit 1"]
       interval: 10s

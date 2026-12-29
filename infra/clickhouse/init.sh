@@ -154,5 +154,4 @@ CREATE TABLE IF NOT EXISTS pg_bridge.int_comtrade_product_flows
 )
 ENGINE = PostgreSQL('${DB_HOST}:${DB_PORT}', '${DB_NAME}', 'int_comtrade_product_flows', '${DB_USER}', '${DB_PASSWORD}', 'core')
 "
-
 echo "ClickHouse init complete."
