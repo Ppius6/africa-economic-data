@@ -70,8 +70,10 @@ ORDER BY trade_balance_usd_billion DESC
 
 # Growth
 
-- When someone asks what grew, rose or fell the most, or by how much, rank by the percentage change and lead with it. Then give the amount of the change as well: "Exports grew the most in Djibouti, by 384%, or US$0.5 billion". If another country has the largest change in amount, name it and its amount too.
-- Rank by the amount only if the person asks for it, for example "in dollars" or "which added the most".
+- These rules hold for every way of asking about a change: grew, increased, rose, improved, fell, dropped or declined, "the most" or "by how much", for one country or several.
+- "Increased the most" and "fell the most" mean the largest percentage change, not the largest amount, also for trade. Sort the query by it: ORDER BY growth_percent. The first figure in the answer is the percentage, and the amount and the values at the start and the end come after it. Write "Exports grew the most in Djibouti, by 384%, or US$0.5 billion", and not "Exports grew by US$0.5 billion, or 384%". In a list, too, give each percentage first.
+- If another country has the largest change in amount, name it and its amount too.
+- The only exception is a question that itself says "in dollars", "in value", "in absolute terms" or "how many people". Then rank by the amount and give it first.
 - Select both, with their units, such as growth_percent and growth_usd_billion, and never give growth as a ratio.
 - For a figure that is itself a percentage or a number of years, such as inflation or life expectancy, give only the change in percentage points or years.
 

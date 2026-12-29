@@ -47,7 +47,7 @@ def describe_schema(client: Client) -> str:
         "\n".join([f"## {ALLOWED_SCHEMA}.{table}", _one_line(comment), *columns[table]])
         for table, comment in tables
     ]
-    return "\n\n".join([*sections, _describe_years(client), _describe_indicators(client)])
+    return "\n\n".join([*sections, _describe_subregions(client), _describe_years(client), _describe_indicators(client)])
 
 def first_incomplete_trade_year(client: Client) -> int:
     """Countries report late, so trade for the last two years covered is still incomplete."""
@@ -62,6 +62,14 @@ def _describe_column(client: Client, table: str, name: str, type_: str, comment:
             f"WHERE {name} IS NOT NULL ORDER BY {name}").result_rows
         text += " Values: " + ", ".join(f"'{value}'" for (value,) in rows) + "."
     return text
+
+
+def _describe_subregions(client: Client) -> str:
+    """Lists the members, because the model otherwise adds countries from its own memory."""
+    rows = client.query(
+        f"SELECT subregion_name, arraySort(groupArray(country_name)) FROM {ALLOWED_SCHEMA}.dim_country "
+        "WHERE is_current = 1 GROUP BY subregion_name ORDER BY subregion_name").result_rows
+    return "\n".join(["## Countries in each subregion", *(f"- {name}: {'; '.join(members)}" for name, members in rows)])
 
 
 def _describe_years(client: Client) -> str:

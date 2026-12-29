@@ -16,6 +16,7 @@ class FakeClient:
                 ("dim_country", "income_level_name", "LowCardinality(String)", "Income\n  bracket."),
             ],
             "DISTINCT income_level_name": [("High income",), ("Low income",)],
+            "groupArray(country_name)": [("Southern Africa", ["Botswana", "Namibia"])],
             "min(year)": [(1990, 2025)],
             "max(year) - 1": [(2024,)],
             "marts.dim_indicator": [("SP.POP.TOTL", "Population, total")],
@@ -31,6 +32,7 @@ def test_describes_tables_columns_values_years_and_indicators():
 
     assert text.startswith("## marts.dim_country\nOne row per country.\n- country_code (String): ISO3 code.\n")
     assert "- income_level_name (String): Income bracket. Values: 'High income', 'Low income'." in text
+    assert "- Southern Africa: Botswana; Namibia" in text
     assert "- marts.fct_bilateral_trade: 1990 to 2025" in text
     assert "- Trade is complete up to 2023, which is its default year. 2024 and 2025 are incomplete." in text
     assert "the past 10 years are 2013 to 2023" in text

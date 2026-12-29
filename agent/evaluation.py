@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from agent.agent import UNAVAILABLE, Answer, answer_question, connect_to_model
 from agent.database import connect, run_query
 from agent.evaluation_cases import CASES, Case
-from agent.figures import has_figures, states_value
+from agent.figures import has_figures, starts_with_percentage, states_value
 from agent.schema import describe_schema
 
 WORKERS = 6
@@ -48,6 +48,8 @@ def problems(case: Case, answer: Answer, expected: list) -> list[str]:
             found.append(f"mentions {word.strip()}")
     if case.no_figures and has_figures(answer.text):
         found.append("gives a figure that the data does not have")
+    if case.percentage_first and not starts_with_percentage(answer.text):
+        found.append("does not start with the percentage")
     return found
 
 

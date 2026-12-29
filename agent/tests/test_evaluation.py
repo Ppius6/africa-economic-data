@@ -47,6 +47,14 @@ def test_fails_a_figure_the_data_does_not_have():
     assert check("About US$110 billion.", no_figures=True)
 
 
+def test_checks_that_the_percentage_comes_first():
+    amount_first = "In 2023 exports rose by US$261.4 million, or 46.4%."
+
+    assert check("In 2023 exports rose by 46.4%, or US$261.4 million.", percentage_first=True) == []
+    assert check(amount_first, percentage_first=True) == ["does not start with the percentage"]
+    assert check(amount_first) == []
+
+
 def test_fails_an_answer_that_shows_how_it_was_found():
     assert check("From marts.dim_country") != []
 

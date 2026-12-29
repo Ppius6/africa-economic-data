@@ -64,6 +64,12 @@ def has_figures(answer: str) -> bool:
     return any(not _is_year_or_count(match) for match in FIGURE.finditer(answer))
 
 
+def starts_with_percentage(answer: str) -> bool:
+    """True if the first figure, other than a year or a small count, is a percentage."""
+    first = next((match for match in FIGURE.finditer(answer) if not _is_year_or_count(match)), None)
+    return first is not None and (first["unit"] or "").strip().lower() in ("%", "percent", "per cent")
+
+
 def states_value(answer: str, value: float) -> bool:
     """True if the answer gives this value, rounded or in thousands, millions or billions."""
     return any(

@@ -26,6 +26,8 @@ class Case:
     must_not_mention: tuple[str, ...] = ()
     # For a question the data cannot answer: any money, percentage or large number is wrong.
     no_figures: bool = False
+    # The first figure must be a percentage, as it should be for a question about growth.
+    percentage_first: bool = False
     # The conversation before the question.
     history: tuple[Turn, ...] = ()
 
@@ -174,7 +176,22 @@ CASES = [
          "FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
          "JOIN marts.dim_country c ON c.country_code = e.iso3 "
          "WHERE c.is_current = 1 AND c.subregion_name = 'Eastern Africa' "
-         "GROUP BY c.country_name ORDER BY percent DESC LIMIT 1"),
+         "GROUP BY c.country_name ORDER BY percent DESC LIMIT 1",
+         percentage_first=True),
+    # By amount it would be Nigeria.
+    Case("region-decline", "Which West African country's exports fell the most between 2013 and 2023?",
+         "SELECT c.country_name, 100 * (sumIf(f.trade_value_usd, f.year = 2023) / sumIf(f.trade_value_usd, f.year = 2013) - 1) "
+         "AS percent FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+         "JOIN marts.dim_country c ON c.country_code = e.iso3 "
+         "WHERE c.is_current = 1 AND c.subregion_name = 'Western Africa' "
+         "GROUP BY c.country_name ORDER BY percent LIMIT 1",
+         percentage_first=True),
+    Case("growth-of-one-country", "By how much did Kenya's exports to Uganda rise between 2013 and 2023?",
+         "SELECT 100 * (sumIf(f.trade_value_usd, f.year = 2023) / sumIf(f.trade_value_usd, f.year = 2013) - 1), "
+         "sumIf(f.trade_value_usd, f.year = 2023) - sumIf(f.trade_value_usd, f.year = 2013) "
+         "FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+         "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 WHERE e.iso3 = 'KEN' AND i.iso3 = 'UGA'",
+         percentage_first=True),
     Case("name-written-differently", "What was Somalia's population in 2023?",
          "SELECT value FROM marts.fct_economic_indicator "
          "WHERE indicator_code = 'SP.POP.TOTL' AND year = 2023 AND country_code = 'SOM'"),
