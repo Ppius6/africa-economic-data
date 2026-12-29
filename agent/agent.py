@@ -7,6 +7,7 @@ data.
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
@@ -56,6 +57,13 @@ Check the number, its unit (million or billion) and the country it belongs to. I
 figure out yourself, write a query that works out exactly the same thing, such as a ratio of two
 totals. Do not replace it with a different measure that a query happened to return, such as an
 average. Then write the whole answer again, without mentioning this correction."""
+
+PLAIN_WORDS_REQUEST = """Your answer shows names from the database: {names}. The person does not know them. Write
+the whole answer again in plain words, without names of tables or columns and without SQL. Keep the
+figures and the language as they are, and do not mention this correction. If the person asked for the
+SQL or the query, say that they can open it under "SQL used", just below your answer."""
+# Names such as marts.dim_country and exports_usd. Normal text has no underscores inside words.
+DATABASE_NAME = re.compile(r"\bmarts\.\w+|\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b")
 
 FINAL_ANSWER_REQUEST = """You have no queries left. Write the final answer now, from the results you
 already have. If they do not cover part of the question, say so."""
@@ -147,9 +155,10 @@ def _try_to_answer(
 
             unsupported = unsupported_figures(text, results, " ".join(questions))
             misattributed = misattributed_figures(text, results, " ".join(questions))
-            # Whose figure it is depends on how a sentence is read, so this check may be wrong. It
-            # asks for a second look, but it does not refuse the answer.
-            if not unsupported and (correction_requested or not misattributed):
+            names = _database_names(text, question)
+            # Whose figure it is depends on how a sentence is read, so this check may be wrong, and a
+            # name does no harm. Both ask for a second look, but they do not refuse the answer.
+            if not unsupported and (correction_requested or not (misattributed or names)):
                 answer.text, answer.answered = text, True
                 answer.results = results_behind(text, results)
                 answer.suggestions = suggestions
@@ -157,19 +166,22 @@ def _try_to_answer(
                 answer.notes = coverage_notes(question, text, answer.queries, tables)
                 return answer, False
 
-            logger.warning("Figures not in any result: %s, or of another country: %s", unsupported, misattributed)
+            logger.warning("Figures not in any result: %s, or of another country: %s. Database names: %s",
+                           unsupported, misattributed, names)
             if correction_requested:
                 return answer, True
             correction_requested = True
             # Without a new query, the model tends to pick another figure that it already has.
             must_query = bool(unsupported)
-            on_step("Checking the figures")
+            on_step("Checking the answer")
             # When the model thinks, DeepSeek wants its reasoning back, which is part of the message.
             messages.append({**choice.message.model_dump(exclude_none=True), "content": text})
-            messages.append({
-                "role": "user",
-                "content": CORRECTION_REQUEST.format(figures=", ".join([*unsupported, *misattributed])),
-            })
+            requests = []
+            if unsupported or misattributed:
+                requests.append(CORRECTION_REQUEST.format(figures=", ".join([*unsupported, *misattributed])))
+            if names:
+                requests.append(PLAIN_WORDS_REQUEST.format(names=", ".join(names)))
+            messages.append({"role": "user", "content": "\n\n".join(requests)})
             continue
 
         messages.append(choice.message.model_dump(exclude_none=True))
@@ -237,6 +249,11 @@ def _run_tool(arguments: str, database: Client, answer: Answer, queries_so_far: 
 
     answer.queries.append(sql)
     return run_query(database, sql)
+
+
+def _database_names(text: str, question: str) -> list[str]:
+    """Returns the names of tables and columns in the text, except those that the person wrote."""
+    return sorted({name for name in DATABASE_NAME.findall(text) if name not in question})
 
 
 def _finished_text(choice) -> str | None:

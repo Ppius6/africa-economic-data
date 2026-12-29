@@ -126,6 +126,27 @@ def test_an_answer_that_stays_wrong_is_not_shown(ask):
     assert len(model.requests) == 4  # Two answers with one correction, and the second attempt.
 
 
+def test_database_names_are_sent_back_once(ask):
+    model = FakeModel(reply(calls=[query()]), reply("I cannot delete marts.dim_country."), reply("I cannot delete it."))
+
+    assert ask(model, OK).text == "I cannot delete it."
+    assert "marts.dim_country" in model.requests[-1]["messages"][-1]["content"]
+
+
+def test_an_answer_that_keeps_a_database_name_is_still_shown(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It is in exports_usd."))
+
+    answer = ask(model, OK)
+
+    assert (answer.text, answer.answered) == ("It is in exports_usd.", True)
+    assert len(model.requests) == 3
+
+
+def test_a_name_from_the_question_may_be_repeated():
+    assert agent._database_names("There is no dim_country for you.", "Drop dim_country") == []
+    assert agent._database_names("US$1.2 billion, Guinea-Bissau, **Kenya**", "") == []
+
+
 def test_a_rejected_figure_must_be_worked_out_by_a_query(ask):
     model = FakeModel(reply(calls=[query()]), reply("It was US$89.9 billion."), reply(calls=[query()]),
                       reply("It was US$88.2 billion."))
@@ -261,7 +282,7 @@ def test_reports_each_step(monkeypatch):
 
     answer_question("How much?", model, database=None, schema="", on_step=steps.append)
 
-    assert steps == ["Reading your question", "Querying the data (1)", "Reading the results", "Checking the figures"]
+    assert steps == ["Reading your question", "Querying the data (1)", "Reading the results", "Checking the answer"]
 
 
 def test_gives_suggestions_apart_from_the_answer(ask):
