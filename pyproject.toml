@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "clickhouse-connect>=1.9.0",
     "dagster>=1.13.23",
     "dagster-dbt>=0.29.23",
     "dagster-postgres>=0.29.23",
@@ -12,8 +13,10 @@ dependencies = [
     "dagster-webserver>=1.13.23",
     "dbt-clickhouse>=1.10.3",
     "dbt-postgres>=1.11.0",
+    "openai>=3.76.1",
     "pandas>=3.0.5",
     "requests>=2.34.2",
+    "sqlglot>=28.0.0",
 ]
 
 [tool.uv.workspace]
@@ -33,5 +36,5 @@ dev = [
 # The ingestion modules (wdi, comtrade, config, db) live in ingestion/, not in an
 # installed package, so pytest needs that folder on the import path.
 [tool.pytest.ini_options]
-pythonpath = ["ingestion"]
-testpaths = ["ingestion/tests"]
+pythonpath = ["ingestion", "."]
+testpaths = ["ingestion/tests", "agent/tests"]

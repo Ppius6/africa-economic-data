@@ -1,0 +1,172 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+from openai import OpenAIError
+
+from agent import agent
+from agent.agent import MAX_QUERIES, NO_ANSWER, NO_DATA, UNAVAILABLE, answer_question
+from agent.database import QueryResult
+
+SQL = "SELECT year FROM marts.fct_bilateral_trade"
+OK = QueryResult(status="ok", columns=["year"], rows=[[2023]], source_tables=["marts.fct_bilateral_trade"])
+TRADE = QueryResult(status="ok", columns=["usd"], rows=[[88203871804.9]], source_tables=["marts.fct_bilateral_trade"])
+NO_SOURCE = QueryResult(status="ok", columns=["1"], rows=[[1]])
+EMPTY = QueryResult(status="empty")
+ERROR = QueryResult(status="error", error="Unknown column.")
+
+
+class Message(SimpleNamespace):
+    def model_dump(self, exclude_none):
+        return {"role": "assistant", "content": self.content}
+
+
+def reply(content=None, calls=(), finish_reason="stop"):
+    usage = SimpleNamespace(
+        prompt_tokens=100, completion_tokens=10,
+        prompt_tokens_details=SimpleNamespace(cached_tokens=80))
+    message = Message(content=content, tool_calls=list(calls))
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason=finish_reason)], usage=usage)
+
+
+def query(arguments=None):
+    function = SimpleNamespace(arguments=arguments or json.dumps({"sql": SQL}))
+    return SimpleNamespace(id="call", function=function)
+
+
+class FakeModel:
+    """Gives the scripted replies in order, and repeats the last one."""
+
+    def __init__(self, *replies):
+        self.replies, self.requests = list(replies), []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **request):
+        self.requests.append({**request, "messages": list(request["messages"])})
+        next_reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(next_reply, Exception):
+            raise next_reply
+        return next_reply
+
+
+@pytest.fixture
+def ask(monkeypatch):
+    """Asks a question with scripted model replies and scripted query results."""
+    def _ask(model, *results):
+        pending = list(results)
+        monkeypatch.setattr(agent, "run_query", lambda database, sql: pending.pop(0) if pending else OK)
+        return answer_question("How much?", model, database=None, schema="THE SCHEMA")
+    return _ask
+
+
+def test_answers_from_a_query_result(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It was 2023."))
+
+    answer = ask(model, OK)
+
+    assert (answer.text, answer.answered, answer.queries) == ("It was 2023.", True, [SQL])
+    assert (answer.input_tokens, answer.cached_tokens, answer.output_tokens) == (200, 160, 20)
+    assert model.requests[0]["messages"][0]["content"].endswith("THE SCHEMA\n")
+    assert json.loads(model.requests[1]["messages"][-1]["content"])["rows"] == [[2023]]
+
+
+def test_the_first_turn_must_query(ask):
+    model = FakeModel(reply(calls=[query()]), reply("Done."))
+
+    ask(model)
+
+    assert [request["tool_choice"] for request in model.requests] == ["required", "auto"]
+
+
+@pytest.mark.parametrize("results, expected", [
+    ([NO_SOURCE], NO_ANSWER),
+    ([ERROR], NO_ANSWER),
+    ([EMPTY], NO_DATA),
+])
+def test_text_without_data_behind_it_is_replaced(ask, results, expected):
+    turns = [reply(calls=[query()]) for _ in results]
+
+    answer = ask(FakeModel(*turns, reply("Trust me, it was 7.")), *results)
+
+    assert (answer.text, answer.answered) == (expected, False)
+
+
+def test_the_model_can_correct_a_failed_query(ask):
+    model = FakeModel(reply(calls=[query()]), reply(calls=[query()]), reply("It was 2023."))
+
+    assert ask(model, ERROR, OK).answered
+
+
+def test_a_wrong_figure_is_sent_back_once_and_corrected(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It was US$89.9 billion."), reply("It was US$88.2 billion."))
+
+    answer = ask(model, TRADE)
+
+    assert (answer.text, answer.answered) == ("It was US$88.2 billion.", True)
+    assert "$89.9 billion" in model.requests[-1]["messages"][-1]["content"]
+
+
+def test_an_answer_that_stays_wrong_is_not_shown(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It was US$89.9 billion."))
+
+    answer = ask(model, TRADE)
+
+    assert (answer.text, answer.answered) == (NO_ANSWER, False)
+    assert len(model.requests) == 3
+
+
+def test_a_failed_last_query_does_not_discard_a_supported_answer(ask):
+    model = FakeModel(reply(calls=[query()]), reply(calls=[query()]), reply("It was US$88.2 billion."))
+
+    assert ask(model, TRADE, ERROR).answered
+
+
+def test_a_query_written_as_text_is_not_shown(ask):
+    model = FakeModel(reply(calls=[query()]), reply('<｜｜DSML｜｜ invoke name="run_sql">'))
+
+    assert ask(model, OK).text == NO_ANSWER
+
+
+def test_an_answer_that_was_cut_off_is_not_shown(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It was 20", finish_reason="length"))
+
+    assert ask(model, OK).text == NO_ANSWER
+
+
+def test_stops_offering_queries_at_the_limit(ask):
+    model = FakeModel(*[reply(calls=[query()]) for _ in range(MAX_QUERIES)], reply("Done."))
+
+    answer = ask(model)
+
+    assert len(answer.queries) == MAX_QUERIES
+    assert model.requests[-1]["tool_choice"] == "none"
+    assert "no queries left" in model.requests[-1]["messages"][-1]["content"]
+
+
+def test_queries_past_the_limit_do_not_run(ask):
+    model = FakeModel(reply(calls=[query()] * (MAX_QUERIES + 3)), reply("Done."))
+
+    assert len(ask(model).queries) == MAX_QUERIES
+
+
+@pytest.mark.parametrize("arguments", ["not json", "{}", "[]"])
+def test_a_malformed_tool_call_is_reported_to_the_model(ask, arguments):
+    model = FakeModel(reply(calls=[query(arguments)]), reply(calls=[query()]), reply("Done."))
+
+    answer = ask(model)
+
+    assert answer.queries == [SQL]
+    assert json.loads(model.requests[1]["messages"][-1]["content"])["status"] == "error"
+
+
+@pytest.mark.parametrize("failure", [OpenAIError("down"), None])
+def test_a_failed_model_call_is_tried_once_more(ask, failure):
+    assert ask(FakeModel(failure, reply(calls=[query()]), reply("Done."))).answered
+    assert ask(FakeModel(failure)).text == UNAVAILABLE
+
+
+def test_stops_when_time_runs_out(ask, monkeypatch):
+    monkeypatch.setattr(agent, "MAX_SECONDS", 0)
+
+    assert ask(FakeModel(reply("Done."))).text == NO_ANSWER
