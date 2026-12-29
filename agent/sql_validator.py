@@ -8,6 +8,8 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
+from agent.rounding import divides_rounded_numbers
+
 ALLOWED_SCHEMA = "marts"
 MAX_SQL_LENGTH = 20_000
 
@@ -32,6 +34,11 @@ ALLOWED_FUNCTIONS = frozenset("""
     array arraycontains indexof arrayjoin explode struct
 """.split())
 
+ROUNDED_NUMBERS = (
+    "This calculates a percentage or ratio from rounded numbers, which makes it wrong. Calculate it from the "
+    "unrounded values in the tables, and round only the result, as in "
+    "round((sumIf(v, year = 2023) / sumIf(v, year = 2013) - 1) * 100, 1).")
+
 class SqlRejected(ValueError):
     """The query broke a rule. The message is safe to show to the model."""
 
@@ -44,6 +51,8 @@ def validate_sql(sql: str) -> str:
     _check_clauses(query)
     _check_tables(query)
     _check_functions(query)
+    if divides_rounded_numbers(query):
+        raise SqlRejected(ROUNDED_NUMBERS)
     return sql.strip().rstrip(";").rstrip()
 
 def source_tables(sql: str) -> list[str]:
