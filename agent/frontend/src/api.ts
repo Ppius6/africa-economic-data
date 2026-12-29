@@ -18,6 +18,7 @@ export interface Result {
   answered: boolean;
   queries: string[];
   tables: ResultTable[];
+  suggestions: string[];
 }
 
 /** An earlier question and its answer, sent along so that the agent understands a follow-up. */

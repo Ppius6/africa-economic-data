@@ -19,6 +19,7 @@ from openai import OpenAI, OpenAIError
 from agent.conversation import Turn, conversation_messages
 from agent.database import QueryResult, run_query
 from agent.figures import results_behind, unsupported_figures
+from agent.suggestions import split_suggestions
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,7 @@ class Answer:
     answered: bool  # False when the text is one of the fixed messages above.
     queries: list[str] = field(default_factory=list)
     results: list[QueryResult] = field(default_factory=list)  # Only those behind the figures.
+    suggestions: list[str] = field(default_factory=list)  # Questions to ask next.
     input_tokens: int = 0
     cached_tokens: int = 0
     output_tokens: int = 0
@@ -82,7 +84,7 @@ def answer_question(
         *conversation_messages(history, f"Today is {date.today():%d %B %Y}.\n\n{question}"),
     ]
     # An answer may repeat a number that the person gave, now or earlier.
-    all_questions = " ".join([*(turn.question for turn in history), question])
+    questions = [*(turn.question for turn in history), question]
     answer = Answer(text=NO_ANSWER, answered=False)
     results: list[QueryResult] = []
     correction_requested = False
@@ -98,17 +100,18 @@ def answer_question(
         _add_usage(answer, response.usage)
         choice = response.choices[0]
         if not choice.message.tool_calls:
-            text = _finished_text(choice)
+            text, suggestions = split_suggestions(_finished_text(choice) or "", questions)
             has_data = any(result.status == "ok" and result.source_tables for result in results)
             if not text or not has_data:
                 nothing_found = results and all(result.status == "empty" for result in results)
                 answer.text = NO_DATA if nothing_found else NO_ANSWER
                 return answer
 
-            wrong_figures = unsupported_figures(text, results, all_questions)
+            wrong_figures = unsupported_figures(text, results, " ".join(questions))
             if not wrong_figures:
                 answer.text, answer.answered = text, True
                 answer.results = results_behind(text, results)
+                answer.suggestions = suggestions
                 return answer
 
             logger.warning("Figures not in any result: %s", wrong_figures)

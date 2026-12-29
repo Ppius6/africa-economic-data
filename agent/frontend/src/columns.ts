@@ -8,19 +8,19 @@ export interface Column {
 }
 
 const UNITS: [ending: RegExp, unit: string][] = [
-  [/_?usd_(billion|bn)$/, "US$ billion"],
-  [/_?usd_(million|mn|m)$/, "US$ million"],
-  [/_?usd$/, "US$"],
-  [/_?(percent|pct)$/, "%"],
-  [/_?(billion|bn)$/, "billion"],
-  [/_?(million|mn)$/, "million"],
-  [/_years$/, "years"],
+  [/_?usd_(billion|bn)$/i, "US$ billion"],
+  [/_?usd_(million|mn|m)$/i, "US$ million"],
+  [/_?usd$/i, "US$"],
+  [/_?(percent|pct)$/i, "%"],
+  [/_?(billion|bn)$/i, "billion"],
+  [/_?(million|mn)$/i, "million"],
+  [/_years$/i, "years"],
 ];
 const ABBREVIATIONS: Record<string, string> = { gdp: "GDP", gni: "GNI", hs: "HS", iso3: "ISO3", usd: "US$", co2: "CO2" };
 
 export function describeColumn(name: string): Column {
-  const plain = name.replace(/^\w+\./, "").toLowerCase(); // ClickHouse sometimes keeps a table name, as in p.hs_chapter.
-  const rate = plain.match(/^(.+)_(per_.+)$/);
+  const plain = name.replace(/^\w+\./, ""); // ClickHouse sometimes keeps a table name, as in p.hs_chapter.
+  const rate = plain.match(/^(.+)_(per_.+)$/i);
 
   for (const [ending, unit] of UNITS) {
     if (ending.test(plain)) return { label: toLabel(plain.replace(ending, "")) || "Value", unit };
@@ -30,7 +30,7 @@ export function describeColumn(name: string): Column {
 }
 
 function toLabel(name: string): string {
-  const words = name.split("_").filter(Boolean).map((word) => ABBREVIATIONS[word] ?? word).join(" ");
+  const words = name.split("_").filter(Boolean).map((word) => ABBREVIATIONS[word.toLowerCase()] ?? word).join(" ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

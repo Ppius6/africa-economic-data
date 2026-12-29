@@ -36,7 +36,8 @@ def client(monkeypatch, asked, tmp_path):
     def answer_question(question, model, database, schema, history, on_step):
         on_step("Reading your question")
         asked.append((question, schema, history))
-        return Answer("It was 2023.", answered=True, queries=[SQL], results=[TRADE, PRICES], input_tokens=100)
+        return Answer("It was 2023.", answered=True, queries=[SQL], results=[TRADE, PRICES],
+                      suggestions=["And in 2022?"], input_tokens=100)
 
     monkeypatch.setenv("QUESTION_LOG", str(tmp_path / "questions.db"))
     monkeypatch.delenv("VISITOR_ADDRESS_HEADER", raising=False)
@@ -74,7 +75,8 @@ def test_returns_the_answer_and_its_queries(client, asked):
 
     assert response.status_code == 200
     assert response.json() == {
-        "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES}
+        "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES,
+        "suggestions": ["And in 2022?"]}
     assert asked == [("Which year?", "THE SCHEMA", [])]
 
 
@@ -129,7 +131,8 @@ def test_hides_the_details_of_a_database_failure(client, monkeypatch):
 def test_streams_the_steps_and_then_the_result(client):
     assert stream(client) == [
         {"type": "step", "text": "Reading your question"},
-        {"type": "result", "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES},
+        {"type": "result", "answer": "It was 2023.", "answered": True, "queries": [SQL], "tables": TABLES,
+        "suggestions": ["And in 2022?"]},
     ]
 
 

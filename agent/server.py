@@ -75,6 +75,7 @@ class ChatResponse(BaseModel):
     answered: bool  # False when the answer is a fixed message, such as "I could not find any data".
     queries: list[str]
     tables: list[ResultTable]
+    suggestions: list[str]
 
 
 class VisitorLeft(Exception):
@@ -203,7 +204,7 @@ def _answer(state: State, body: ChatRequest, on_step: Callable[[str], None] = la
         state.free_places.release()
         question_log.record(body.question, bool(body.history), outcome, time.monotonic() - started, answer)
     return ChatResponse(
-        answer=answer.text, answered=answer.answered, queries=answer.queries,
+        answer=answer.text, answered=answer.answered, queries=answer.queries, suggestions=answer.suggestions,
         tables=[_result_table(result, incomplete_from) for result in answer.results])
 
 

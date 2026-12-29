@@ -150,6 +150,19 @@ h2 { margin: 0; color: var(--muted-text); font-size: 13px; font-weight: 600; }
 .answer strong { color: var(--text); font-weight: 600; }
 .note, .progress { padding: 0 4px; color: var(--muted-text); font-size: 14px; }
 
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggestions button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--strong-border);
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+}
+.suggestions button:hover { border-color: var(--accent); }
+
 .progress { display: flex; align-items: center; gap: 10px; }
 .progress::before {
   content: "";

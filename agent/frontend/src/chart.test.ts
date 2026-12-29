@@ -14,6 +14,7 @@ test.each([
   ["inflation_percent", "Inflation (%)"],
   ["births_per_woman", "Births (per woman)"],
   ["usd_bn", "Value (US$ billion)"],
+  ["imports_from_Nigeria_USD_billion", "Imports from Nigeria (US$ billion)"],
   ["p.hs_chapter", "HS chapter"],
   ["r_now", "R now"],
 ])("reads the column name %s", (name, label) => {

@@ -94,7 +94,11 @@ def _matches_any(number: str, values: list[float]) -> bool:
     """Compares at the precision the answer uses, so 1.7 matches 1686.7 million."""
     figure = float(number.replace(",", ""))
     tolerance = 0.5 * _precision(number) + 1e-9
-    return any(abs(value / scale - figure) <= tolerance for value in values for scale in SCALES)
+    if any(abs(value / scale - figure) <= tolerance for value in values for scale in SCALES):
+        return True
+    # A query may also return 0.288 billion, and the answer may call it 288 million. With decimals,
+    # as in 288.4 million, the answer would claim more than the query gave.
+    return "." not in number and any(abs(value * 1e3 - figure) <= tolerance for value in values if value < 1)
 
 
 def _precision(number: str) -> float:

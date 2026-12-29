@@ -15,6 +15,7 @@ def check(answer, *cells, question="", source_tables=("marts.fct_bilateral_trade
     ("US$88.2 billion", 88.2),
     ("about US$1.7 billion", 1686.7),
     ("US$773 million", 772_900_000),
+    ("US$288 million", 0.288),
     ("roughly US$19,400 per person", 19449.3),
     ("57,532,493 people", 57532493.0),
     ("down 6.7%", -6.71),
@@ -66,3 +67,8 @@ def test_finds_the_results_that_the_figures_come_from():
     assert results_behind("It was US$88.2 billion in 2023.", [lookup, exports, typed_in, exports]) == [exports]
     assert results_behind("Kenya and Ghana.", [exports, lookup, QueryResult("error")]) == [lookup]
     assert results_behind("Kenya and Ghana.", []) == []
+
+
+@pytest.mark.parametrize("answer, cell", [("US$897.0 million", 0.897), ("US$289 million", 0.288), ("US$6,200 million", 6.3)])
+def test_a_smaller_unit_may_not_add_detail_or_change_the_amount(answer, cell):
+    assert check(answer, cell) != []

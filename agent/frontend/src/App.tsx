@@ -3,6 +3,7 @@ import { Answer } from "./Answer";
 import { fetchAnswer, type Result } from "./api";
 import { Composer } from "./Composer";
 import { Header } from "./Header";
+import { Suggestions } from "./Suggestions";
 import { Welcome } from "./Welcome";
 
 type Outcome =
@@ -72,6 +73,9 @@ export function App() {
               <p className="question" ref={index === exchanges.length - 1 ? lastQuestion : null}>{question}</p>
               {outcome.kind === "working" && <p className="progress">{outcome.step}</p>}
               {outcome.kind === "answer" && <Answer {...outcome.result} />}
+              {outcome.kind === "answer" && index === exchanges.length - 1 && (
+                <Suggestions questions={outcome.result.suggestions} onAsk={ask} />
+              )}
               {outcome.kind === "note" && <p className="note">{outcome.text}</p>}
             </Fragment>
           ))}

@@ -215,3 +215,13 @@ def test_reports_each_step(monkeypatch):
     answer_question("How much?", model, database=None, schema="", on_step=steps.append)
 
     assert steps == ["Reading your question", "Querying the data (1)", "Reading the results", "Checking the figures"]
+
+
+def test_gives_suggestions_apart_from_the_answer(ask):
+    text = "It was US$88.2 billion.\n\nNEXT: How much?\nNEXT: Was it over US$70 billion in 2010?"
+    model = FakeModel(reply(calls=[query()]), reply(text))
+
+    answer = ask(model, TRADE)
+
+    # The figure in a suggestion is not a claim, so it needs no evidence. "How much?" was already asked.
+    assert (answer.text, answer.suggestions) == ("It was US$88.2 billion.", ["Was it over US$70 billion in 2010?"])
