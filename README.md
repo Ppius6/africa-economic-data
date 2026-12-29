@@ -16,6 +16,7 @@ The architecture uses PostgreSQL for the raw, staging and core layers and ClickH
 - **Warehouses**: Postgres (raw, staging, core) and ClickHouse (marts), in Docker
 - **Orchestration**: Dagster
 - **BI**: Power BI
+- **Chat agent**: DeepSeek, FastAPI, React and TypeScript
 
 ## Architecture
 
@@ -108,6 +109,25 @@ After changing anything, run `docker compose up -d --build`.
   uv run dbt build --target dev --select tag:postgres
   uv run dbt build --target clickhouse --select tag:clickhouse
   ```
+
+## Chat agent
+
+A web page that answers questions about the marts in plain language. A language model writes the SQL, and the code checks that every query only reads the marts and that the figures in the answer came from a query.
+
+It starts with everything else in `docker compose up -d`. It needs the marts, and a `DEEPSEEK_API_KEY` in `.env` (from [platform.deepseek.com](https://platform.deepseek.com)). Open <http://localhost:8000>, or set `AGENT_PORT` in `.env` to use another port. Only your own computer can open it, because it has no login or limit on questions yet.
+
+After changing the agent, run `docker compose up -d --build agent`. To see changes at once while working on it, run it without Docker, which needs Node:
+
+```bash
+docker compose stop agent
+uv run uvicorn agent.server:app --port 8000 --reload
+cd agent/frontend && npm ci && npm run dev  # in a second terminal
+```
+
+Then open <http://localhost:5173>.
+
+- **Tests:** `uv run pytest` from the project root, and `npm test` in `agent/frontend`.
+- **Evaluation:** `uv run python -m agent.evaluation` asks the agent questions with known answers. It calls DeepSeek, so it costs a cent or two.
 
 ## Future directions
 

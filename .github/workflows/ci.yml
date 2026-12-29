@@ -31,7 +31,7 @@ jobs:
         working-directory: dbt-wed
         run: uv run dbt parse --profiles-dir . --target dev
 
-  # Builds the application image the same way `docker compose up` does, so a
+  # Builds both images the same way `docker compose up` does, so a
   # broken Dockerfile or compose file fails here instead of on someone's laptop.
   # The build also runs `dbt parse`, which catches a project that cannot load.
   docker-build:
@@ -49,6 +49,13 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: agent/Dockerfile
+          push: false
+          cache-from: type=gha,scope=agent
+          cache-to: type=gha,mode=max,scope=agent
 
   # Builds the real raw -> staging -> core -> marts schema against
   # ephemeral, empty Postgres/ClickHouse service containers (structure only,
