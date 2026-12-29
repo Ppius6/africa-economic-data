@@ -70,6 +70,13 @@ def _describe_years(client: Client) -> str:
         first, last = client.query(
             f"SELECT min(year), max(year) FROM {ALLOWED_SCHEMA}.{table}").result_rows[0]
         lines.append(f"- {ALLOWED_SCHEMA}.{table}: {first} to {last}")
+    # Left to work this out, the model sometimes counts back from today or from an incomplete year.
+    incomplete = first_incomplete_trade_year(client)
+    default = incomplete - 1
+    lines.append(f"- Trade is complete up to {default}, which is its default year. "
+                 f"{incomplete} and {incomplete + 1} are incomplete.")
+    lines.append(f"- For trade, the past 10 years are {default - 10} to {default}, "
+                 f"and the past 5 years are {default - 5} to {default}.")
     return "\n".join(lines)
 
 

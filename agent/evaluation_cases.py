@@ -168,6 +168,13 @@ CASES = [
          "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 CROSS JOIN marts.dim_country c "
          "WHERE f.year = 2023 AND c.is_current = 1 AND c.subregion_name = 'Eastern Africa' "
          "GROUP BY c.country_name ORDER BY deficit DESC LIMIT 1"),
+    Case("region-growth", "Which East African country's exports grew the most over the past 10 years?",
+         "SELECT c.country_name, 100 * (sumIf(f.trade_value_usd, f.year = 2023) / sumIf(f.trade_value_usd, f.year = 2013) - 1) "
+         "AS percent, sumIf(f.trade_value_usd, f.year = 2023) - sumIf(f.trade_value_usd, f.year = 2013) "
+         "FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+         "JOIN marts.dim_country c ON c.country_code = e.iso3 "
+         "WHERE c.is_current = 1 AND c.subregion_name = 'Eastern Africa' "
+         "GROUP BY c.country_name ORDER BY percent DESC LIMIT 1"),
     Case("name-written-differently", "What was Somalia's population in 2023?",
          "SELECT value FROM marts.fct_economic_indicator "
          "WHERE indicator_code = 'SP.POP.TOTL' AND year = 2023 AND country_code = 'SOM'"),
