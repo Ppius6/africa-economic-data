@@ -56,6 +56,16 @@ def test_checks_that_the_percentage_comes_first():
     assert check(amount_first) == []
 
 
+@pytest.mark.parametrize("text, is_right", [
+    ("From US$135 million to US$1.44 billion.", True),
+    ("About US$10.5 billion.", True),
+    ("From US$0.13 billion to US$1.44 billion.", False),
+    ("Soit 0,13 milliard de dollars.", False),
+])
+def test_wants_millions_for_an_amount_below_one_billion(text, is_right):
+    assert (check(text) == []) == is_right
+
+
 def test_fails_an_answer_that_shows_how_it_was_found():
     assert check("From marts.dim_country") != []
 

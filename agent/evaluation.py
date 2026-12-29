@@ -9,6 +9,7 @@ Usage:
     python -m agent.evaluation --holdout --repeat 5  # Questions the agent was not adjusted for.
 """
 import argparse
+import re
 import sys
 import time
 import unicodedata
@@ -24,6 +25,9 @@ from agent.schema import describe_schema
 WORKERS = 6
 # The person asking should never see how the answer was found.
 INTERNAL_TERMS = ("marts.", "fct_", "dim_", "trade_value_usd", "DSML")
+
+# An amount below one billion belongs in millions, or 0.135 billion is easily shown as 0.13.
+SMALL_IN_BILLIONS = re.compile(r"(?<![\d.,])0[.,]\d+\s*(?:billion|milliard|mil millones|bilh)", re.IGNORECASE)
 
 
 def problems(case: Case, answer: Answer, expected: list) -> list[str]:
@@ -50,6 +54,8 @@ def problems(case: Case, answer: Answer, expected: list) -> list[str]:
             found.append(f"mentions {word.strip()}")
     if case.no_figures and has_figures(answer.text):
         found.append("gives a figure that the data does not have")
+    if SMALL_IN_BILLIONS.search(answer.text):
+        found.append("gives an amount below one billion in billions")
     if case.percentage_first and not starts_with_percentage(answer.text):
         found.append("does not start with the percentage")
     return found

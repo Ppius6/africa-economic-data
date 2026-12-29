@@ -127,3 +127,25 @@ def test_a_total_belongs_to_no_country():
     total = result(["exports_usd_billion"], [8.7])
 
     assert misattributed_figures("With Ghana, they exported US$8.7 billion.", [TRADE, total], "") == []
+
+
+@pytest.mark.parametrize("answer, value", [
+    ("Les exportations sont passées à 11,085 milliards de dollars", 11.085),
+    ("As exportações foram de US$ 1.234 milhões", 1234.0),
+    ("As exportações cresceram 1,2 milhão de dólares", 1.2),
+    ("As exportações foram de US$ 1.234,5 milhões", 1234.5),
+    ("La población es de 57.532.493 habitantes", 57532493.0),
+])
+def test_reads_commas_and_full_stops_the_other_way_round_in_other_languages(answer, value):
+    unit = "usd_billion" if "milliards" in answer else "population" if "población" in answer else "usd_million"
+
+    assert unsupported_figures(answer, [one_value(unit, value)], "") == []
+    assert unsupported_figures(answer, [one_value(unit, value * 1.1)], "") != []
+
+
+def test_a_comma_in_english_only_separates_thousands():
+    assert unsupported_figures("Exports were US$11,085 billion", [one_value("usd_billion", 11.085)], "") != []
+
+
+def one_value(column, value):
+    return QueryResult(status="ok", columns=[column], rows=[[value]], source_tables=["marts.fct_country_year"])

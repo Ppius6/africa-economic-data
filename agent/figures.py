@@ -9,8 +9,10 @@ import re
 import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 
 from agent.database import QueryResult
+from agent.language import is_english
 
 PERCENT = "percent"
 # What a unit stands for, in an answer or at the end of a column name. An answer may also be in
@@ -18,8 +20,8 @@ PERCENT = "percent"
 UNIT_WORDS = {
     PERCENT: ("%", "percent", "per cent", "pour cent", "por ciento", "por cento", "pct"),
     1e3: ("thousand", "mille", "mil"),
-    1e6: ("million", "millions", "millones", "milhões", "mn"),
-    1e9: ("billion", "billions", "milliard", "milliards", "mil millones", "bilhões", "bn"),
+    1e6: ("million", "millions", "millón", "millones", "milhão", "milhões", "mn"),
+    1e9: ("billion", "billions", "milliard", "milliards", "mil millones", "bilhão", "bilhões", "bn"),
     1e12: ("trillion", "trillions"),
 }
 UNITS = {word: unit for unit, words in UNIT_WORDS.items() for word in words}
@@ -27,11 +29,12 @@ _UNIT = "|".join(rf"{re.escape(word)}(?!\w)" for word in sorted(UNITS, key=len, 
 
 # A number, with its currency sign before it or its unit after it. Digits inside a word, as
 # in CO2, are skipped, and so is the base of a rate, as in "per 1,000 live births". Thousands
-# are written 1,551 or 1 551, and decimals 23.07 or, in many languages, 23,07.
+# are written 1,551 or 1 551, and decimals 23.07 or, in many languages, 23,07. Some languages also
+# write 57.532.493 and 1.234,5.
 FIGURE = re.compile(
     r"(?P<currency>\$\s?)?"
     r"(?<![A-Za-z\d.,])(?<!per )"
-    r"(?P<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)?)"
+    r"(?P<number>\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:\.\d{3}){2,}|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)?)"
     rf"(?P<unit>[\s\u00a0\u202f]?(?:{_UNIT}))?",
     re.IGNORECASE,
 )
@@ -179,9 +182,12 @@ def _unit_of(figure: re.Match) -> str | float | None:
 
 
 def _matches(figure: re.Match, value: Value) -> bool:
+    return any(_number_matches(number, _unit_of(figure), value) for number in _readings(figure))
+
+
+def _number_matches(text: str, unit: str | float | None, value: Value) -> bool:
     """Compares at the precision the answer uses, so 1.7 matches 1686.7 million."""
-    text = _plain_number(figure["number"])
-    number, tolerance, unit = float(text), 0.5 * _precision(text) + 1e-9, _unit_of(figure)
+    number, tolerance = float(text), 0.5 * _precision(text) + 1e-9
 
     if unit is not None and value.unit is not None:
         if PERCENT in (unit, value.unit):
@@ -200,9 +206,27 @@ def _matches(figure: re.Match, value: Value) -> bool:
     return "." not in text and value.number < 1 and abs(value.number * 1e3 - number) <= tolerance
 
 
+def _readings(figure: re.Match) -> list[str]:
+    """Returns the numbers that the figure may stand for.
+
+    In English, 11,085 is a whole number and 11.085 is not. French, Portuguese and Spanish may mean
+    it the other way round, so in an answer that is not English both are possible.
+    """
+    number = figure["number"]
+    if re.fullmatch(r"\d{1,3}[.,]\d{3}", number) and not _is_english(figure.string):
+        return [re.sub("[.,]", ".", number), re.sub("[.,]", "", number)]
+    return [_plain_number(number)]
+
+
+# The check compares every figure with every value, and always for the same few texts.
+_is_english = lru_cache(maxsize=256)(is_english)
+
+
 def _plain_number(number: str) -> str:
-    """Writes 1,551 and 1 551 as 1551, and 23,07 as 23.07."""
+    """Writes 1,551 and 1 551 as 1551, 23,07 as 23.07, and 1.234,5 as 1234.5."""
     number = re.sub(r"[ \u00a0\u202f]", "", number)
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+,\d+|\d{1,3}(\.\d{3}){2,}", number):
+        return number.replace(".", "").replace(",", ".")
     is_thousands = re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d+)?", number)
     return number.replace(",", "" if is_thousands else ".")
 
