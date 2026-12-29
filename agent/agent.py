@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 from clickhouse_connect.driver.client import Client
 from openai import OpenAI, OpenAIError
 
+from agent.conversation import Turn, conversation_messages
 from agent.database import QueryResult, run_query
 from agent.figures import unsupported_figures
 
@@ -25,7 +27,8 @@ DEFAULT_MODEL = "deepseek-flash"
 MAX_QUERIES = 15
 MAX_SECONDS = 90
 MODEL_CALL_SECONDS = 20  # A normal call takes 1 to 5 seconds.
-MODEL_CALL_ATTEMPTS = 2
+MODEL_CALL_ATTEMPTS = 4
+FIRST_RETRY_WAIT_SECONDS = 1  # The wait doubles after each failure: 1, 2, then 4 seconds.
 MAX_OUTPUT_TOKENS = 1_500
 
 INSTRUCTIONS = (Path(__file__).parent / "instructions.md").read_text()
@@ -67,12 +70,16 @@ class Answer:
 def connect_to_model() -> OpenAI:
     return OpenAI(api_key=os.environ["DEEPSEEK_API_KEY"], base_url=BASE_URL, max_retries=0)
 
-def answer_question(question: str, model: OpenAI, database: Client, schema: str) -> Answer:
+def answer_question(
+    question: str, model: OpenAI, database: Client, schema: str, history: Sequence[Turn] = (),
+) -> Answer:
     # The part that never changes comes first, so the provider can reuse it from its cache.
     messages = [
         {"role": "system", "content": INSTRUCTIONS.replace("{schema}", schema)},
-        {"role": "user", "content": f"Today is {date.today():%d %B %Y}.\n\n{question}"},
+        *conversation_messages(history, f"Today is {date.today():%d %B %Y}.\n\n{question}"),
     ]
+    # An answer may repeat a number that the person gave, now or earlier.
+    all_questions = " ".join([*(turn.question for turn in history), question])
     answer = Answer(text=NO_ANSWER, answered=False)
     results: list[QueryResult] = []
     correction_requested = False
@@ -94,7 +101,7 @@ def answer_question(question: str, model: OpenAI, database: Client, schema: str)
                 answer.text = NO_DATA if nothing_found else NO_ANSWER
                 return answer
 
-            wrong_figures = unsupported_figures(text, results, question)
+            wrong_figures = unsupported_figures(text, results, all_questions)
             if not wrong_figures:
                 answer.text, answer.answered = text, True
                 return answer
@@ -128,6 +135,8 @@ def answer_question(question: str, model: OpenAI, database: Client, schema: str)
 def _call_model(model: OpenAI, messages: list[dict], tool_choice: str, deadline: float):
     """Returns the model's response, or None if every attempt failed or time ran out."""
     for attempt in range(1, MODEL_CALL_ATTEMPTS + 1):
+        if attempt > 1:
+            time.sleep(FIRST_RETRY_WAIT_SECONDS * 2 ** (attempt - 2))
         seconds_left = deadline - time.monotonic()
         if seconds_left <= 0:
             break

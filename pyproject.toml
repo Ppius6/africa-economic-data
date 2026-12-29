@@ -13,10 +13,12 @@ dependencies = [
     "dagster-webserver>=1.13.23",
     "dbt-clickhouse>=1.10.3",
     "dbt-postgres>=1.11.0",
+    "fastapi>=0.170.1",
     "openai>=3.76.1",
     "pandas>=3.0.5",
     "requests>=2.34.2",
     "sqlglot>=28.0.0",
+    "uvicorn>=0.53.0",
 ]
 
 [tool.uv.workspace]
@@ -29,6 +31,7 @@ dagster-project = { workspace = true, editable = true }
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.1.1",
     "shandy-sqlfmt[jinjafmt]>=0.32.0",
 ]

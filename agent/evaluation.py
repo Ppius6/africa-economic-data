@@ -87,7 +87,7 @@ def main() -> int:
 
     def ask(case: Case) -> tuple[Answer, float]:
         started = time.monotonic()
-        return answer_question(case.question, model, database, schema), time.monotonic() - started
+        return answer_question(case.question, model, database, schema, case.history), time.monotonic() - started
 
     attempts = [case for case in cases for _ in range(options.repeat)]
     failed, unavailable, answers = 0, 0, []

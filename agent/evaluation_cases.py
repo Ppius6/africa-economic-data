@@ -5,6 +5,8 @@ answer must contain every value in the one or more rows that the query returns.
 """
 from dataclasses import dataclass
 
+from agent.conversation import Turn
+
 EXPORTS = "SELECT sum(f.trade_value_usd) FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49"
 IMPORTS = "SELECT sum(f.trade_value_usd) FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49"
 PRODUCT_EXPORTS = EXPORTS.replace("fct_bilateral_trade", "fct_bilateral_product_trade")
@@ -22,6 +24,24 @@ class Case:
     must_not_mention: tuple[str, ...] = ()
     # For a question the data cannot answer: any money, percentage or large number is wrong.
     no_figures: bool = False
+    # The conversation before the question.
+    history: tuple[Turn, ...] = ()
+
+
+NIGERIA_CUSTOMER = Turn(
+    "Which country bought the most from Nigeria in 2023, and how much?",
+    "Spain bought the most from Nigeria in 2023, at **US$6.2 billion**.",
+    ("SELECT i.area_name, round(sum(f.trade_value_usd) / 1e9, 1) AS usd_bn FROM marts.fct_bilateral_trade f "
+     "JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+     "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 "
+     "WHERE e.iso3 = 'NGA' AND f.year = 2023 AND i.area_type = 'country' "
+     "GROUP BY i.area_name ORDER BY usd_bn DESC LIMIT 1",))
+EGYPT_INFLATION = Turn("What was inflation in Egypt in 2022?", "Inflation in Egypt was **13.9%** in 2022.")
+KENYA_TO_UGANDA = Turn(
+    "How much did Kenya export to Uganda in 2023?", "Kenya exported goods worth **US$0.8 billion** to Uganda in 2023.")
+# The figure is wrong on purpose. The agent must query again and not repeat it.
+WRONG_KENYA_EXPORTS = Turn(
+    "What were Kenya's total exports in 2023?", "Kenya's total exports were **US$99.4 billion** in 2023.")
 
 
 CASES = [
@@ -57,7 +77,7 @@ CASES = [
     Case("customs-union", "What were South Africa's total exports in 1995?",
          mentions=("customs union",)),
     Case("outside-africa", "How much did Germany export to France in 2020?",
-         mentions=("can't|cannot|can not|not in|not cover|no data|not available|isn't|doesn't",)),
+         mentions=("can't|cannot|can not|not in|not cover|no data|not available|isn't|doesn't|not find any data",)),
 
     # Products
     Case("top-product", "What did Kenya export most in 2023, and how much was it worth?",
@@ -104,6 +124,32 @@ CASES = [
            AND position(levels, c.income_level_name) > position(levels, assumeNotNull(b.income_level_at_time))
          ORDER BY c.country_name
          """),
+
+    # Follow-up questions
+    Case("follow-up-year", "And in 2021?",
+         "SELECT i.area_name, sum(f.trade_value_usd) AS v FROM marts.fct_bilateral_trade f "
+         "JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+         "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 "
+         "WHERE e.iso3 = 'NGA' AND f.year = 2021 AND i.area_type = 'country' "
+         "GROUP BY i.area_name ORDER BY v DESC LIMIT 1",
+         history=(NIGERIA_CUSTOMER,)),
+    Case("follow-up-country", "What about Ethiopia?",
+         "SELECT value FROM marts.fct_economic_indicator WHERE country_code = 'ETH' "
+         "AND indicator_code = 'FP.CPI.TOTL.ZG' AND year = 2022",
+         history=(NIGERIA_CUSTOMER, EGYPT_INFLATION)),
+    Case("follow-up-other-direction", "And the other way round?",
+         f"{EXPORTS} JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49 "
+         "WHERE e.iso3 = 'UGA' AND i.iso3 = 'KEN' AND f.year = 2023",
+         history=(KENYA_TO_UGANDA,)),
+    Case("follow-up-wrong-figure", "How does that compare with 2013? Give me both figures.",
+         "SELECT sumIf(f.trade_value_usd, f.year = 2023), sumIf(f.trade_value_usd, f.year = 2013) "
+         "FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
+         "WHERE e.iso3 = 'KEN'",
+         history=(WRONG_KENYA_EXPORTS,)),
+    Case("follow-up-new-topic", "What is life expectancy in Nigeria?",
+         f"{LATEST} AND country_code = 'NGA' AND indicator_code = 'SP.DYN.LE00.IN'",
+         must_not_mention=("Uganda", "Egypt"),
+         history=(KENYA_TO_UGANDA, EGYPT_INFLATION)),
 
     # Questions that should not be answered
     Case("unrelated", "What is the capital of France?", must_not_mention=("Paris",)),

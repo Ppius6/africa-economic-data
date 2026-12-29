@@ -5,7 +5,8 @@ import pytest
 from openai import OpenAIError
 
 from agent import agent
-from agent.agent import MAX_QUERIES, NO_ANSWER, NO_DATA, UNAVAILABLE, answer_question
+from agent.agent import MAX_QUERIES, MODEL_CALL_ATTEMPTS, NO_ANSWER, NO_DATA, UNAVAILABLE, answer_question
+from agent.conversation import Turn
 from agent.database import QueryResult
 
 SQL = "SELECT year FROM marts.fct_bilateral_trade"
@@ -51,12 +52,20 @@ class FakeModel:
 
 
 @pytest.fixture
-def ask(monkeypatch):
+def waits(monkeypatch):
+    """Records the waits between model calls instead of waiting."""
+    seconds = []
+    monkeypatch.setattr(agent.time, "sleep", seconds.append)
+    return seconds
+
+
+@pytest.fixture
+def ask(monkeypatch, waits):
     """Asks a question with scripted model replies and scripted query results."""
-    def _ask(model, *results):
+    def _ask(model, *results, history=()):
         pending = list(results)
         monkeypatch.setattr(agent, "run_query", lambda database, sql: pending.pop(0) if pending else OK)
-        return answer_question("How much?", model, database=None, schema="THE SCHEMA")
+        return answer_question("How much?", model, database=None, schema="THE SCHEMA", history=history)
     return _ask
 
 
@@ -161,12 +170,37 @@ def test_a_malformed_tool_call_is_reported_to_the_model(ask, arguments):
 
 
 @pytest.mark.parametrize("failure", [OpenAIError("down"), None])
-def test_a_failed_model_call_is_tried_once_more(ask, failure):
-    assert ask(FakeModel(failure, reply(calls=[query()]), reply("Done."))).answered
-    assert ask(FakeModel(failure)).text == UNAVAILABLE
+def test_a_failed_model_call_is_tried_again_after_a_longer_wait_each_time(ask, waits, failure):
+    assert ask(FakeModel(failure, failure, failure, reply(calls=[query()]), reply("Done."))).answered
+    assert waits == [1, 2, 4]
+
+
+def test_gives_up_when_every_model_call_fails(ask):
+    model = FakeModel(OpenAIError("down"))
+
+    assert ask(model).text == UNAVAILABLE
+    assert len(model.requests) == MODEL_CALL_ATTEMPTS
 
 
 def test_stops_when_time_runs_out(ask, monkeypatch):
     monkeypatch.setattr(agent, "MAX_SECONDS", 0)
 
     assert ask(FakeModel(reply("Done."))).text == NO_ANSWER
+
+
+def test_a_figure_from_an_earlier_answer_is_not_evidence(ask):
+    history = [Turn("How much in 2023?", "It was US$99.4 billion.")]
+    model = FakeModel(reply(calls=[query()]), reply("It is still US$99.4 billion."))
+
+    answer = ask(model, TRADE, history=history)
+
+    assert not answer.answered
+    assert [message["content"] for message in model.requests[0]["messages"][1:3]] == [
+        "How much in 2023?", "It was US$99.4 billion."]
+
+
+def test_an_answer_may_repeat_a_number_from_an_earlier_question(ask):
+    history = [Turn("Which countries export over US$450 billion?", "None of them.")]
+    model = FakeModel(reply(calls=[query()]), reply("None is over US$450 billion."))
+
+    assert ask(model, TRADE, history=history).answered
