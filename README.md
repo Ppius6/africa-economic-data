@@ -60,6 +60,7 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 ### Comtrade
 
 - **Both ends of each flow are kept.** A country's exports to a partner and the partner's imports from it are reported separately, and they rarely agree. `fct_bilateral_trade` stores both as `exporter_reported_usd` and `importer_reported_usd`. Imports are usually valued including freight and insurance (CIF), exports at the border (FOB).
+- **One figure is preferred: the importer's.** `trade_value_usd` holds the importer's figure where it exists and the exporter's otherwise, and `trade_value_source` says which was used. In `fct_bilateral_product_trade` the choice is made once per country pair and year, not per chapter. The two ends sometimes file the same goods under different chapters, so choosing per chapter would count them twice.
 - **Countries that don't report are still covered.** Each year is pulled twice: the 54 countries' own reports, and every country's reports about them. Partners' figures cover countries that don't report, such as Libya or Somalia.
 - **Countries are matched on M49 codes, which change over time.** Ethiopia (230, later 231) and Sudan (736, later 729) each have two codes, and the Southern African Customs Union (711) reported for South Africa, Botswana, Lesotho, Namibia and Eswatini until 1999.
 - **Summing through `bridge_area_country` double-counts.** It maps the customs union to all five members, so a sum joined through it counts the union's trade once per member. Use it to filter or label, not to total.

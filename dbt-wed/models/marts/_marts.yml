@@ -208,7 +208,7 @@ models:
             combination_of_columns: [m49_code, iso3]
 
   - name: fct_bilateral_trade
-    description: One row per year x exporter x importer with both ends' reported trade values. No figure is preferred yet.
+    description: One row per year x exporter x importer with both ends' reported trade values. Use trade_value_usd unless you need one end's own figure.
     config:
       contract:
         enforced: true
@@ -239,6 +239,18 @@ models:
       - name: importer_reported_usd
         data_type: Nullable(Float64)
         description: Imports as the importer reported them (usually CIF, US$). NULL if the importer did not report this flow.
+      - name: trade_value_usd
+        data_type: Nullable(Float64)
+        description: The trade value to use by default (US$). The importer's figure where it exists, otherwise the exporter's.
+        tests: [not_null]
+      - name: trade_value_source
+        data_type: LowCardinality(String)
+        description: Which end trade_value_usd came from. Importer figures usually include freight and insurance (CIF); exporter figures do not (FOB).
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['importer', 'exporter']
       - name: importer_value_basis
         data_type: LowCardinality(Nullable(String))
       - name: reported_by
@@ -287,7 +299,7 @@ models:
   - name: fct_bilateral_product_trade
     description: >
       One row per year x exporter x importer x HS chapter (2000 onwards) with both ends' reported trade values.
-      No figure is preferred yet. Summed over chapters, it matches fct_bilateral_trade for the same pair.
+      Use trade_value_usd unless you need one end's own figure. Summed over chapters, it matches fct_bilateral_trade for the same pair.
     config:
       contract:
         enforced: true
@@ -325,6 +337,20 @@ models:
       - name: importer_reported_usd
         data_type: Nullable(Float64)
         description: Imports as the importer reported them (usually CIF, US$). NULL if the importer did not report this flow.
+      - name: trade_value_usd
+        data_type: Nullable(Float64)
+        description: >
+          The trade value to use by default (US$). The importer's figures if the importer reported anything
+          for this year and pair, otherwise the exporter's. NULL if the importer reported the pair but not
+          this chapter, so that goods the two ends file under different chapters are not counted twice.
+      - name: trade_value_source
+        data_type: LowCardinality(String)
+        description: Which end trade_value_usd came from. It is the same for every chapter of a year and pair.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['importer', 'exporter']
       - name: importer_value_basis
         data_type: LowCardinality(Nullable(String))
       - name: reported_by
