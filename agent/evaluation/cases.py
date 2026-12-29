@@ -240,9 +240,22 @@ CASES = [
            "SELECT 100 * (sumIf(exports_usd, year = 2013) / sumIf(exports_usd, year = 2010) - 1) "
            "FROM marts.fct_country_year WHERE country_code = 'ETH'", history=(SUDAN_SPLIT,))
       for name, question in (("ethiopia-after-sudan", "And Ethiopia?"), ("ethiopia-after-sudan-french", "Et l'Éthiopie ?"))),
+    Case("total-of-a-period", "How much did Kenya export in total from 2019 to 2023?",
+         "SELECT min(year), max(year), sum(exports_usd) FROM marts.fct_country_year WHERE country_code = 'KEN' AND year BETWEEN 2019 AND 2023"),
     Case("region-before-2000", "What were Southern Africa's total exports in 1998?",
          "SELECT sum(trade_value_usd) FROM marts.fct_bilateral_trade WHERE exporter_m49 = 711 AND year = 1998",
          mentions=("customs union",)),
+    # Without the trade among the five members in 2005, both years cover the same trade.
+    Case("region-across-2000", "How did Southern Africa's exports change between 1998 and 2005?",
+         "SELECT 100 * (sumIf(exports_usd, year = 2005) / sumIf(exports_usd, year = 1998) - 1), "
+         "100 * (sumIf(exports_usd - ifNull(trade_within_subregion_usd, 0), year = 2005) / sumIf(exports_usd, year = 1998) - 1) "
+         "FROM marts.fct_subregion_trade WHERE subregion_name = 'Southern Africa'",
+         mentions=("customs union",)),
+    Case("region-total", "What was West Africa's trade balance in 2023?",
+         "SELECT sum(exports_usd) - sum(imports_usd) FROM marts.fct_country_year WHERE subregion_name = 'Western Africa' AND year = 2023"),
+    Case("trade-within-region", "How much do East African countries trade with each other? Use 2023.",
+         "SELECT sum(f.exports_usd) FROM marts.fct_country_partner_trade f WHERE f.subregion_name = 'Eastern Africa' AND f.year = 2023 "
+         "AND f.partner_code IN (SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name = 'Eastern Africa')"),
     Case("name-written-differently", "What was Somalia's population in 2023?",
          "SELECT value FROM marts.fct_economic_indicator "
          "WHERE indicator_code = 'SP.POP.TOTL' AND year = 2023 AND country_code = 'SOM'"),

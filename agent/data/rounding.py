@@ -4,31 +4,24 @@ Djibouti's exports grew by 384%, from US$0.135 billion to US$0.652 billion. Calc
 and 0.65, it becomes 400%. The figure check cannot notice this, because the wrong percentage does
 come from a query. So such a query is refused before it runs.
 """
-import logging
-
 from sqlglot import exp
-from sqlglot.errors import SqlglotError
 from sqlglot.optimizer.scope import Scope, traverse_scope
 
-logger = logging.getLogger(__name__)
+from agent.data.names import is_constant
 
 ROUNDED_DIGITS = 6  # A typed figure with more digits than this is exact enough.
 
 
 def divides_rounded_numbers(query: exp.Query) -> bool:
-    try:
-        return any(_uses_rounded_numbers(division, scope)
-                   for scope in traverse_scope(query) for division in scope.find_all(exp.Div))
-    except SqlglotError as exc:  # This check is about quality, not safety, so the query may still run.
-        logger.warning("Could not check a query for rounded numbers: %s", exc)
-        return False
+    return any(_uses_rounded_numbers(division, scope)
+               for scope in traverse_scope(query) for division in scope.find_all(exp.Div))
 
 
 def _uses_rounded_numbers(division: exp.Div, scope: Scope) -> bool:
     above, below = division.this, division.expression
-    if _is_constant(above) and _is_constant(below):
+    if is_constant(above) and is_constant(below):
         return _has_typed_figure(division)
-    if _is_constant(below):
+    if is_constant(below):
         return False  # This only changes the unit, as in round(x) / 1e9.
     return _is_rounded(above, scope) or _is_rounded(below, scope)
 
@@ -38,12 +31,10 @@ def _has_typed_figure(expression: exp.Expression) -> bool:
 
     Whole numbers are fine, as in 1 / 10, and so are figures with all their digits.
     """
-    return any(not float(number.this).is_integer() and len(number.this.replace(".", "").strip("0")) <= ROUNDED_DIGITS
-               for number in expression.find_all(exp.Literal) if number.is_number)
-
-
-def _is_constant(expression: exp.Expression) -> bool:
-    return expression.find(exp.Column, exp.Query, exp.AggFunc) is None
+    # The part before the e counts, as in 63.247e9. SQLGlot reads 63.247e9-7.31e9 as one number.
+    figures = [number.this.lower().split("e")[0] for number in expression.find_all(exp.Literal) if number.is_number]
+    return any(figure.partition(".")[2].strip("0") and len(figure.replace(".", "").strip("0")) <= ROUNDED_DIGITS
+               for figure in figures)
 
 
 def _is_rounded(expression: exp.Expression, scope: Scope, seen: frozenset[int] = frozenset()) -> bool:
@@ -53,7 +44,7 @@ def _is_rounded(expression: exp.Expression, scope: Scope, seen: frozenset[int] =
     seen |= {id(expression)}
     if expression.find(exp.Round):
         return True
-    return any((_is_constant(definition) and _has_typed_figure(definition)) or _is_rounded(definition, where, seen)
+    return any((is_constant(definition) and _has_typed_figure(definition)) or _is_rounded(definition, where, seen)
                for column in expression.find_all(exp.Column)
                for definition, where in _definitions(column, scope))
 

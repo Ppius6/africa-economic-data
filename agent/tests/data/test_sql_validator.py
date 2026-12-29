@@ -1,5 +1,6 @@
 import pytest
 
+from agent.data import sql_validator
 from agent.data.sql_validator import MAX_SQL_LENGTH, SqlRejected, validate_sql
 
 ALLOWED = {
@@ -13,7 +14,7 @@ ALLOWED = {
     "cte": "WITH t AS (SELECT year FROM marts.fct_bilateral_trade) SELECT count() FROM t",
     "subquery": """
         SELECT sum(trade_value_usd) FROM marts.fct_bilateral_trade
-        WHERE exporter_m49 IN (SELECT m49_code FROM marts.dim_trade_area WHERE iso3 = 'KEN')
+        WHERE year = 2023 AND exporter_m49 IN (SELECT m49_code FROM marts.dim_trade_area WHERE iso3 = 'KEN')
     """,
     "union": "SELECT 1 FROM marts.dim_country UNION ALL SELECT 2 FROM marts.dim_indicator",
     "window": "SELECT year, lagInFrame(value) OVER (PARTITION BY country_code ORDER BY year) FROM marts.fct_economic_indicator",
@@ -73,3 +74,11 @@ def test_rejects_with_a_reason_the_model_can_use(sql, reason):
 
 def test_removes_the_trailing_semicolon():
     assert validate_sql("SELECT 1 ;\n") == "SELECT 1"
+
+
+def test_a_fault_in_a_quality_check_does_not_stop_the_query(monkeypatch):
+    def fail(query):
+        raise ValueError
+    monkeypatch.setattr(sql_validator, "divides_rounded_numbers", fail)
+
+    assert validate_sql("SELECT 1 FROM marts.dim_country")

@@ -495,6 +495,57 @@ models:
           arguments:
             combination_of_columns: [country_code, partner_code, year]
 
+  - name: fct_subregion_trade
+    description: >
+      One row per UN subregion of Africa x year with its total goods trade. Use it for the exports, imports and trade balance of a
+      part of Africa, such as Southern Africa. It is the only table with a figure for Southern Africa before 2000, when its five
+      countries were reported together. Do not add up these rows for a figure of the whole continent without saying that they
+      include the trade among African countries.
+    config:
+      contract:
+        enforced: true
+      meta:
+        dagster:
+          group: comtrade
+    columns:
+      - name: subregion_name
+        data_type: String
+        description: The part of Africa, as the UN defines it, as in dim_country.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Eastern Africa', 'Middle Africa', 'Northern Africa', 'Southern Africa', 'Western Africa']
+      - name: year
+        data_type: Int32
+        description: Calendar year. The latest two years are incomplete, because countries report late.
+        tests: [not_null]
+      - name: exports_usd
+        data_type: Float64
+        description: Goods exports of the subregion's countries to all partners (US$), including to each other.
+      - name: imports_usd
+        data_type: Float64
+        description: Goods imports of the subregion's countries from all partners (US$), including from each other.
+      - name: trade_balance_usd
+        data_type: Float64
+        description: Exports minus imports (US$). Negative for a deficit.
+      - name: exports_to_africa_usd
+        data_type: Float64
+        description: The part of exports_usd that went to African countries, inside or outside the subregion.
+      - name: imports_from_africa_usd
+        data_type: Float64
+        description: The part of imports_usd that came from African countries, inside or outside the subregion.
+      - name: trade_within_subregion_usd
+        data_type: Nullable(Float64)
+        description: The trade among the subregion's own countries (US$), which is part of both exports_usd and imports_usd. NULL for Southern Africa before 2000, because the customs union did not report it.
+      - name: trade_coverage
+        data_type: String
+        description: What the figures cover when that differs from the subregion today. Empty otherwise.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [subregion_name, year]
+
   - name: fct_country_year
     description: >
       One row per African country x year with its population, GDP and total goods trade, with names included. Use it for a country's
