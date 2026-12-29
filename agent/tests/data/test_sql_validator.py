@@ -1,6 +1,6 @@
 import pytest
 
-from agent.sql_validator import MAX_SQL_LENGTH, SqlRejected, validate_sql
+from agent.data.sql_validator import MAX_SQL_LENGTH, SqlRejected, validate_sql
 
 ALLOWED = {
     "aggregate": "SELECT year, sum(trade_value_usd) AS v FROM marts.fct_bilateral_trade GROUP BY year ORDER BY v DESC LIMIT 10",

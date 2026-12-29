@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent import question_log
 from agent.agent import NO_ANSWER, NO_DATA, UNAVAILABLE, Answer
+from agent.web import question_log
 
 ANSWER = Answer("Kenya.", answered=True, queries=["SELECT 1"], input_tokens=11_000, cached_tokens=10_000, output_tokens=200)
 OFF_PEAK = 0.00015 + 0.00003 + 0.00012

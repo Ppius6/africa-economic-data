@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from clickhouse_connect.driver.client import Client
 
-from agent.sql_validator import ALLOWED_SCHEMA
+from agent.data.sql_validator import ALLOWED_SCHEMA
 
 # Text columns with only a few values. Listing the values stops the model from guessing
 # them, such as 'Low-income' for 'Low income'.

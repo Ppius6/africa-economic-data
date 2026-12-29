@@ -17,7 +17,7 @@ from clickhouse_connect.driver.client import Client
 from clickhouse_connect.driver.exceptions import ClickHouseError
 from dotenv import load_dotenv
 
-from agent.sql_validator import SqlRejected, source_tables, validate_sql
+from agent.data.sql_validator import SqlRejected, source_tables, validate_sql
 
 logger = logging.getLogger(__name__)
 

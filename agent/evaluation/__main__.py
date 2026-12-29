@@ -16,11 +16,11 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from agent.agent import UNAVAILABLE, Answer, answer_question, connect_to_model
-from agent.database import connect, run_query
-from agent.evaluation_cases import CASES, Case
-from agent.figures import has_figures, starts_with_percentage, states_value
-from agent.holdout_cases import HOLDOUT_CASES
-from agent.schema import describe_schema
+from agent.answers.figures import has_figures, starts_with_percentage, states_value
+from agent.data.database import connect, run_query
+from agent.data.schema import describe_schema
+from agent.evaluation.cases import CASES, Case
+from agent.evaluation.holdout_cases import HOLDOUT_CASES
 
 WORKERS = 6
 # The person asking should never see how the answer was found.

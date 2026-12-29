@@ -9,10 +9,10 @@ import pytest
 from clickhouse_connect.driver.exceptions import OperationalError
 from fastapi.testclient import TestClient
 
-from agent import limits, question_log, server
 from agent.agent import NO_DATA, UNAVAILABLE, Answer
 from agent.conversation import Turn
-from agent.database import QueryResult
+from agent.data.database import QueryResult
+from agent.web import limits, question_log, server
 
 SQL = "SELECT year FROM marts.fct_bilateral_trade"
 TRADE = QueryResult("ok", ["year"], [[2023]], source_tables=["marts.fct_bilateral_trade", "marts.dim_trade_area"])

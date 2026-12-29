@@ -18,10 +18,13 @@ COPY dagster_project/pyproject.toml dagster_project/pyproject.toml
 RUN uv sync --locked --only-group agent
 
 COPY agent/*.py agent/instructions.md agent/
+COPY agent/data/ agent/data/
+COPY agent/answers/ agent/answers/
+COPY agent/web/ agent/web/
 COPY --from=page /page/dist agent/frontend/dist
 
 RUN useradd --system agent && mkdir /data && chown agent /data
 USER agent
 
 EXPOSE 8000
-CMD ["uvicorn", "agent.server:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "agent.web.server:app", "--host", "0.0.0.0", "--port", "8000"]

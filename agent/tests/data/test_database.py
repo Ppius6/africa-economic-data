@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from clickhouse_connect.driver.exceptions import DatabaseError, OperationalError
 
-from agent.database import GENERIC_ERROR, LIMIT_MESSAGES, MAX_ROWS, run_query
+from agent.data.database import GENERIC_ERROR, LIMIT_MESSAGES, MAX_ROWS, run_query
 
 SQL = "SELECT year FROM marts.fct_bilateral_trade"
 

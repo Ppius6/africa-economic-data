@@ -4,8 +4,8 @@ It is a small SQLite file, and not a ClickHouse table, so that the agent never n
 to write to the warehouse. It holds no names or addresses, and old questions are deleted.
 
 Usage:
-    python -m agent.question_log            # The last 7 days.
-    python -m agent.question_log --days 30
+    python -m agent.web.question_log            # The last 7 days.
+    python -m agent.web.question_log --days 30
 """
 import argparse
 import json
@@ -20,7 +20,7 @@ from agent.agent import DEFAULT_MODEL, NO_DATA, UNAVAILABLE, Answer
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_PATH = Path(__file__).parent.parent / "logs" / "questions.db"
+DEFAULT_PATH = Path(__file__).parents[2] / "logs" / "questions.db"
 # The chat page tells visitors about this period.
 DAYS_KEPT = 90
 

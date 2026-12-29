@@ -1,4 +1,4 @@
-from agent.limits import DAY, MINUTE, QUESTIONS_PER_DAY, VISITOR_QUESTIONS_PER_MINUTE, QuestionLimits
+from agent.web.limits import DAY, MINUTE, QUESTIONS_PER_DAY, VISITOR_QUESTIONS_PER_MINUTE, QuestionLimits
 
 
 class Clock:

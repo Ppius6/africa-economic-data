@@ -6,8 +6,8 @@ Usage:
 import sys
 
 from agent.agent import answer_question, connect_to_model
-from agent.database import connect
-from agent.schema import describe_schema
+from agent.data.database import connect
+from agent.data.schema import describe_schema
 
 if len(sys.argv) != 2:
     sys.exit('usage: python -m agent "your question"')

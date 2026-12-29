@@ -1,6 +1,6 @@
 import pytest
 
-from agent.sql_validator import SqlRejected, validate_sql
+from agent.data.sql_validator import SqlRejected, validate_sql
 
 VALUES = "sumIf(exports_usd, year = 2013) AS a, sumIf(exports_usd, year = 2023) AS b FROM marts.fct_country_year"
 ROUNDED = "round(sumIf(exports_usd, year = 2013) / 1e9, 2) AS a, round(sumIf(exports_usd, year = 2023) / 1e9, 2) AS b"

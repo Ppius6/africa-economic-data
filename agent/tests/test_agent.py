@@ -7,7 +7,7 @@ from openai import OpenAIError
 from agent import agent
 from agent.agent import MAX_QUERIES, MODEL_CALL_ATTEMPTS, NO_ANSWER, NO_DATA, UNAVAILABLE, answer_question
 from agent.conversation import Turn
-from agent.database import QueryResult
+from agent.data.database import QueryResult
 
 SQL = "SELECT year FROM marts.fct_bilateral_trade"
 OK = QueryResult(status="ok", columns=["year"], rows=[[2023]], source_tables=["marts.fct_bilateral_trade"])

@@ -8,7 +8,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from agent.rounding import divides_rounded_numbers
+from agent.data.rounding import divides_rounded_numbers
 
 ALLOWED_SCHEMA = "marts"
 MAX_SQL_LENGTH = 20_000

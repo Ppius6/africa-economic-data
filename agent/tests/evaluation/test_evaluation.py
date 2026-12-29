@@ -1,10 +1,10 @@
 import pytest
 
 from agent.agent import Answer
-from agent.evaluation import problems
-from agent.evaluation_cases import CASES, Case
-from agent.holdout_cases import HOLDOUT_CASES
-from agent.sql_validator import validate_sql
+from agent.data.sql_validator import validate_sql
+from agent.evaluation.__main__ import problems
+from agent.evaluation.cases import CASES, Case
+from agent.evaluation.holdout_cases import HOLDOUT_CASES
 
 
 def check(text, *expected, answered=True, **rules):

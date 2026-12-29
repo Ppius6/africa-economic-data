@@ -2,12 +2,12 @@
 
 Do not change the instructions or the code to make one of these pass, because the result then
 says nothing about new questions. If one of them shows a mistake worth fixing, move it to
-evaluation_cases.py and write a new one here.
+cases.py and write a new one here.
 
 Usage:
     python -m agent.evaluation --holdout --repeat 5
 """
-from agent.evaluation_cases import EXPORTS, IMPORTS, PRODUCT_EXPORTS, Case
+from agent.evaluation.cases import EXPORTS, IMPORTS, PRODUCT_EXPORTS, Case
 
 INDICATOR = "FROM marts.fct_economic_indicator WHERE value IS NOT NULL AND indicator_code ="
 TRADE = ("FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
@@ -51,7 +51,7 @@ HOLDOUT_CASES = [
     Case("typing-errors", "whats the unemploymnt rate in south afica 2023",
          f"SELECT value {INDICATOR} 'SL.UEM.TOTL.ZS' AND country_code = 'ZAF' AND year = 2023"),
 
-    # The regions that evaluation_cases.py does not cover
+    # The regions that cases.py does not cover
     Case("north-exports", "What were North Africa's total exports in 2022?",
          f"{EXPORTS} WHERE e.iso3 IN ({MEMBERS} 'Northern Africa') AND f.year = 2022"),
     Case("north-largest-economy", "Which North African country had the largest GDP in 2021, and how big was it?",

@@ -1,6 +1,6 @@
 import pytest
 
-from agent.coverage import coverage_notes
+from agent.answers.coverage import coverage_notes
 
 TRADE_SQL = "SELECT year, exports_usd FROM marts.fct_country_year WHERE country_code = 'KEN'"
 

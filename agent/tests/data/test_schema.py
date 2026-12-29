@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent.schema import _simple_type, describe_schema
+from agent.data.schema import _simple_type, describe_schema
 
 
 class FakeClient:

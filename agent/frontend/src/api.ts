@@ -1,4 +1,4 @@
-// Talks to the Python service. The types match the models in agent/server.py.
+// Talks to the Python service. The types match the models in agent/web/server.py.
 
 import type { Cell } from "./columns";
 

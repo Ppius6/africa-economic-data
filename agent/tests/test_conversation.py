@@ -7,7 +7,7 @@ from agent.conversation import (
     Turn,
     conversation_messages,
 )
-from agent.server import MAX_ANSWER_LENGTH, MAX_QUESTION_LENGTH
+from agent.web.server import MAX_ANSWER_LENGTH, MAX_QUESTION_LENGTH
 
 
 def test_a_first_question_is_sent_alone():

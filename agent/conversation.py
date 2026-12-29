@@ -6,7 +6,7 @@ new one: the browser sends the conversation, so anyone could have changed it.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from agent.language import is_english
+from agent.answers.language import is_english
 
 # The history is sent with every model call, so these limits keep a long conversation affordable.
 MAX_HISTORY_CHARACTERS = 24_000

@@ -17,11 +17,11 @@ from pathlib import Path
 from clickhouse_connect.driver.client import Client
 from openai import OpenAI, OpenAIError
 
+from agent.answers.coverage import coverage_notes
+from agent.answers.figures import misattributed_figures, results_behind, unsupported_figures
+from agent.answers.suggestions import split_suggestions
 from agent.conversation import Turn, conversation_messages
-from agent.coverage import coverage_notes
-from agent.database import QueryResult, run_query
-from agent.figures import misattributed_figures, results_behind, unsupported_figures
-from agent.suggestions import split_suggestions
+from agent.data.database import QueryResult, run_query
 
 logger = logging.getLogger(__name__)
 

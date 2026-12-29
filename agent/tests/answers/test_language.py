@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from openai import OpenAIError
 
-from agent.language import is_english, translate
+from agent.answers.language import is_english, translate
 
 NOTE = "Until 1992, Eritrea's trade is included in Ethiopia's figures."
 QUESTION = "Quais foram as exportações da Etiópia em 1991?"

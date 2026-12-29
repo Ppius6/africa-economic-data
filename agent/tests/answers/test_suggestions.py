@@ -1,4 +1,4 @@
-from agent.suggestions import MAX_LENGTH, split_suggestions
+from agent.answers.suggestions import MAX_LENGTH, split_suggestions
 
 
 def test_separates_the_answer_from_the_suggestions():

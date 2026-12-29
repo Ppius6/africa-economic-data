@@ -1,7 +1,7 @@
 """Serves the chat page and the data agent over HTTP.
 
 Usage:
-    uv run uvicorn agent.server:app --port 8000
+    uv run uvicorn agent.web.server:app --port 8000
 """
 import asyncio
 import json
@@ -22,14 +22,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.datastructures import State
 
-from agent import question_log
 from agent.agent import MAX_QUERIES, UNAVAILABLE, Answer, add_usage, answer_question, connect_to_model
+from agent.answers.language import translate
 from agent.conversation import Turn
-from agent.database import QueryResult, connect
-from agent.language import translate
-from agent.limits import QuestionLimits
-from agent.schema import describe_schema, first_incomplete_trade_year
-from agent.sql_validator import MAX_SQL_LENGTH
+from agent.data.database import QueryResult, connect
+from agent.data.schema import describe_schema, first_incomplete_trade_year
+from agent.data.sql_validator import MAX_SQL_LENGTH
+from agent.web import question_log
+from agent.web.limits import QuestionLimits
 
 logger = logging.getLogger(__name__)
 
@@ -249,4 +249,4 @@ def _result_table(result: QueryResult, incomplete_from: int) -> ResultTable:
 
 # This comes last, because it answers every address that is not matched above. Without the
 # directory check, the API also works when the page is not there.
-app.mount("/", StaticFiles(directory=Path(__file__).parent / "frontend" / "dist", html=True, check_dir=False))
+app.mount("/", StaticFiles(directory=Path(__file__).parents[1] / "frontend" / "dist", html=True, check_dir=False))

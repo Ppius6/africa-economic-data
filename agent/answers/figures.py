@@ -11,8 +11,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 
-from agent.database import QueryResult
-from agent.language import is_english
+from agent.answers.language import is_english
+from agent.data.database import QueryResult
 
 PERCENT = "percent"
 # What a unit stands for, in an answer or at the end of a column name. An answer may also be in

@@ -1,7 +1,7 @@
 import pytest
 
-from agent.database import QueryResult
-from agent.figures import misattributed_figures, results_behind, unsupported_figures
+from agent.answers.figures import misattributed_figures, results_behind, unsupported_figures
+from agent.data.database import QueryResult
 
 
 def check(answer, *cells, question="", source_tables=("marts.fct_bilateral_trade",)):
