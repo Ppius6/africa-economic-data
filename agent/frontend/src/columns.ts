@@ -15,11 +15,17 @@ const UNITS: [ending: RegExp, unit: string][] = [
   [/_?(billion|bn)$/i, "billion"],
   [/_?(million|mn)$/i, "million"],
   [/_years$/i, "years"],
+  [/_people$/i, "people"],
 ];
 const ABBREVIATIONS: Record<string, string> = { gdp: "GDP", gni: "GNI", hs: "HS", iso3: "ISO3", usd: "US$", co2: "CO2" };
 
 export function describeColumn(name: string): Column {
   const plain = name.replace(/^\w+\./, ""); // ClickHouse sometimes keeps a table name, as in p.hs_chapter.
+  const yearAtEnd = plain.match(/^(.+)_((?:19|20)\d\d)$/); // The unit comes before the year in gdp_usd_2023.
+  if (yearAtEnd) {
+    const { label, unit } = describeColumn(yearAtEnd[1]);
+    return { label: `${label} ${yearAtEnd[2]}`, unit };
+  }
   const rate = plain.match(/^(.+)_(per_.+)$/i);
 
   for (const [ending, unit] of UNITS) {

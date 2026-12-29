@@ -15,6 +15,8 @@ test.each([
   ["births_per_woman", "Births (per woman)"],
   ["usd_bn", "Value (US$ billion)"],
   ["imports_from_Nigeria_USD_billion", "Imports from Nigeria (US$ billion)"],
+  ["gdp_per_person_usd_2023", "GDP per person 2023 (US$)"],
+  ["growth_people", "Growth (people)"],
   ["p.hs_chapter", "HS chapter"],
   ["r_now", "R now"],
 ])("reads the column name %s", (name, label) => {
@@ -72,6 +74,17 @@ test.each([
   expect(chartOf(input)).toBeNull();
 });
 
+test.each([
+  ["growth, when the rows are sorted by it", [["A", 10, 5, 100], ["B", 30, 20, 50], ["C", 11, 10, 10]], "Growth"],
+  ["exports, when the rows are sorted by them", [["A", 30, 20, 50], ["B", 11, 10, 10], ["C", 10, 5, 100]], "Exports 2023"],
+  ["growth, when the rows are sorted by both", [["A", 30, 10, 200], ["B", 20, 10, 100], ["C", 11, 10, 10]], "Growth"],
+  ["the first figure, when the rows are sorted by none", [["A", 10, 5, 10], ["B", 30, 20, 50], ["C", 11, 10, 20]], "Exports 2023"],
+])("draws %s", (_, rows, title) => {
+  const columns = ["country", "exports_2023_usd_billion", "exports_2013_usd_billion", "growth_percent"];
+
+  expect(chartOf(table(columns, rows))?.title).toBe(title);
+});
+
 test("a whole region fits in one chart", () => {
   const countries = Array.from({ length: 18 }, (_, index) => [`Country ${index}`, index]);
 
@@ -84,6 +97,13 @@ test("the result with the most rows is drawn", () => {
 
   expect(chooseChart([short, long, short])?.kind).toBe("line");
   expect(chooseChart([])).toBeNull();
+});
+
+test("of two results with the same length, the later one is drawn", () => {
+  const exports = table(["country", "exports_usd"], [["A", 3], ["B", 2], ["C", 1]]);
+  const growth = table(["country", "growth_percent"], [["A", 3], ["B", 2], ["C", 1]]);
+
+  expect(chooseChart([exports, growth])?.title).toBe("Growth");
 });
 
 test.each([

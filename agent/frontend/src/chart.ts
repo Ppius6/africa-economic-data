@@ -12,14 +12,18 @@ export type Chart =
   | { kind: "line"; title: string; unit: string; series: Series[]; incompleteFrom: number | null }
   | { kind: "bar"; title: string; unit: string; bars: { name: string; value: number }[]; isBalance: boolean; incompleteYear: number | null };
 
+const CHANGE = /(^|_)(change|growth|increase|decrease|decline|gain|loss|improvement)(_|$)/i;
 const MAX_SERIES = 4; // More lines than this are hard to tell apart.
 const MIN_YEARS = 4; // Fewer points are easier to read in the answer.
 const MIN_BARS = 3;
 const MAX_BARS = 20; // The largest region, Eastern Africa, has 18 countries.
 
-/** Returns the chart of the result with the most rows, because the shorter ones are often summaries. */
+/**
+ * Returns the chart of the result with the most rows, because the shorter ones are often summaries.
+ * Of two with the same length, the later one is usually the more complete.
+ */
 export function chooseChart(tables: ResultTable[]): Chart | null {
-  const longestFirst = tables.toSorted((a, b) => b.rows.length - a.rows.length);
+  const longestFirst = tables.toReversed().toSorted((a, b) => b.rows.length - a.rows.length);
   for (const table of longestFirst) {
     const chart = chartOf(table);
     if (chart) return chart;
@@ -68,7 +72,7 @@ export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTab
 
   // A balance comes with the exports and imports behind it, but it is the figure that was asked for.
   const balance = figures.find((figure) => /(^|_)balance(_|$)/i.test(columns[figure]));
-  const shown = balance ?? figures[0];
+  const shown = balance ?? rankedFigure(figures, columns, valuesOf) ?? figures[0];
   // Bars from different years would compare things that do not belong together.
   if (name === null || years.length > 1 || distinct(valuesOf(name)).length < rows.length) return null;
   const bars = rows
@@ -82,6 +86,21 @@ export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTab
     kind: "bar", title: onlyYear ? `${column.label}, ${onlyYear}` : column.label, unit: column.unit!, bars,
     isBalance: balance !== undefined, incompleteYear: isIncomplete ? onlyYear : null,
   };
+}
+
+/**
+ * The figure that the rows are sorted by, because that is what the question ranks: growth for "who
+ * grew the most", exports for "who exported the most, and how much did they grow". The largest
+ * countries often grew the most as well, so when both are in order, the growth is the one.
+ */
+function rankedFigure(figures: number[], columns: string[], valuesOf: (index: number) => Cell[]): number | undefined {
+  const sorted = figures.filter((index) => isSorted(valuesOf(index).filter(isNumber)));
+  return sorted.find((index) => CHANGE.test(columns[index])) ?? sorted[0];
+}
+
+function isSorted(values: number[]): boolean {
+  const pairs = values.slice(1).map((value, index) => value - values[index]);
+  return pairs.every((step) => step <= 0) || pairs.every((step) => step >= 0);
 }
 
 /** The text column that tells the rows apart, or null if there is none. "Kenya" is better than "KEN". */
