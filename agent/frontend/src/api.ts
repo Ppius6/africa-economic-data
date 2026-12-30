@@ -16,7 +16,7 @@ export interface ResultTable {
 export interface Result {
   answer: string;
   answered: boolean;
-  queries: string[];
+  queries: string[]; // Not shown. They go back with the next question, as part of the Turn.
   tables: ResultTable[];
   notes: string[];
   suggestions: string[];

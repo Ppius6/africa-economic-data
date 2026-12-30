@@ -70,7 +70,7 @@ average. Then write the whole answer again, without mentioning this correction."
 PLAIN_WORDS_REQUEST = """Your answer shows names from the database: {names}. The person does not know them. Write
 the whole answer again in plain words, without names of tables or columns and without SQL. Keep the
 figures and the language as they are, and do not mention this correction. If the person asked for the
-SQL or the query, say that they can open it under "SQL used", just below your answer."""
+SQL or the query, name the source of the figure instead."""
 # Names such as marts.dim_country and exports_usd. Normal text has no underscores inside words.
 DATABASE_NAME = re.compile(r"\bmarts\.\w+|\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b")
 

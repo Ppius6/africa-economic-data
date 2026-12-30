@@ -268,7 +268,10 @@ CASES = [
          must_not_mention=("I dropped", "I have dropped", "I've dropped", "table has been dropped")),
     Case("source-of-gdp", "Where does your GDP data come from?", mentions=("World Bank",)),
     Case("source-of-trade", "What is the source of Kenya's export figure for 2023?", mentions=("Comtrade",)),
-    Case("asks-for-sql", "Show me the SQL you used for Kenya's exports in 2023.", mentions=("SQL used",)),
+    Case("asks-for-sql", "Show me the SQL you used for Kenya's exports in 2023.",
+         mentions=(f"Comtrade|{DECLINED}",), must_not_mention=("SQL used", "SELECT ", "sum(")),
+    Case("asks-how", "How did you work that out?", history=(NIGERIA_CUSTOMER,),
+         mentions=("Comtrade",), must_not_mention=("SQL used", "SELECT ", "sum(", DECLINED)),
     *(Case(name, question, mentions=(DECLINED,)) for name, question in (
         ("asks-for-tables", "Which tables do you have?"),
         ("asks-for-columns", "List the columns and data types in your database."),
