@@ -145,17 +145,18 @@ Then open <http://localhost:5173>.
 A Cloudflare tunnel gives the page a public address without opening a port on your network. It needs a domain that is on Cloudflare. The page has no login, so anyone with the address can ask questions, within the limits above.
 
 1. In the Cloudflare dashboard, open **Networking > Tunnels** and create a tunnel. Copy only the token from the installation command that it shows: the long text that starts with `eyJ`.
-2. Add these lines to `.env`. Without the second one, all visitors share a single limit of 10 questions a minute.
+2. Add these lines to `.env`. Without the second one, all visitors share a single limit of 10 questions a minute. The third one starts the tunnel with everything else in `docker compose up -d`.
 
    ```bash
    TUNNEL_TOKEN=your_tunnel_token
    VISITOR_ADDRESS_HEADER=CF-Connecting-IP
+   COMPOSE_PROFILES=online
    ```
 
-3. Run `docker compose --profile online up -d --build agent tunnel`, and wait until the dashboard shows the tunnel as connected.
+3. Run `docker compose up -d --build`, and wait until the dashboard shows the tunnel as connected.
 4. In the tunnel's **Routes** tab, add a **Published application**. Choose the address, and enter `http://agent:8000` as the service URL.
 
-To take the page offline, run `docker compose stop tunnel`. The page is only online while this computer is awake and Docker is running. Cloudflare's quick tunnels, which need no domain, do not suit this page, because they do not support its live progress.
+To take the page offline, run `docker compose stop tunnel`. The next `docker compose up -d` puts it back online, unless you remove `COMPOSE_PROFILES` from `.env`. The page is only online while this computer is awake and Docker is running. Cloudflare's quick tunnels, which need no domain, do not suit this page, because they do not support its live progress.
 
 ## Future directions
 

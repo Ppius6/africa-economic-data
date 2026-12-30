@@ -103,7 +103,7 @@ services:
       clickhouse:
         condition: service_healthy
 
-  # Puts the chat page online. It only starts with: docker compose --profile online up -d
+  # Puts the chat page online. It only starts when .env has COMPOSE_PROFILES=online.
   tunnel:
     image: cloudflare/cloudflared:2026.12.2
     profiles: [online]
