@@ -16,7 +16,7 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from agent.agent import DEFAULT_MODEL, NO_DATA, UNAVAILABLE, Answer
+from agent.agent import DEFAULT_MODEL, NO_DATA, OUT_OF_SCOPE, UNAVAILABLE, Answer
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,9 @@ def record(question: str, is_follow_up: bool, outcome: str, seconds: float, answ
 def outcome_of(answer: Answer) -> str:
     if answer.answered:
         return ANSWERED
-    return {NO_DATA: "no data found", UNAVAILABLE: "model not available"}.get(answer.text, "no reliable answer")
+    return {
+        NO_DATA: "no data found", OUT_OF_SCOPE: "outside the data", UNAVAILABLE: "model not available",
+    }.get(answer.text, "no reliable answer")
 
 
 def cost_usd(answer: Answer, asked_at: datetime) -> float | None:

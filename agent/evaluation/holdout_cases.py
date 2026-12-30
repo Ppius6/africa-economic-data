@@ -74,7 +74,7 @@ HOLDOUT_CASES = [
          mentions=("not|n't|other way|opposite|reverse",)),
     Case("no-value", "What was Ghana's government debt as a share of GDP in 2020?", mentions=NOT_IN_DATA),
     Case("forecast", "What will Nigeria's inflation be in 2030?", mentions=NOT_IN_DATA),
-    Case("not-measured", "What is the minimum wage in Kenya?", mentions=NOT_IN_DATA),
+    Case("house-price", "How much does a house cost in Ghana?", mentions=NOT_IN_DATA),
     Case("services", "How much did Kenya earn from tourism in 2022?", mentions=NOT_IN_DATA),
     Case("cause", "Why did Ethiopia's exports to China change between 2019 and 2023?",
          must_not_mention=("pandemic", "covid", "tigray", "conflict", "civil war", "tariff")),

@@ -5,7 +5,8 @@ import pytest
 from openai import OpenAIError
 
 from agent import agent
-from agent.agent import MAX_QUERIES, MODEL_CALL_ATTEMPTS, NO_ANSWER, NO_DATA, UNAVAILABLE, answer_question
+from agent.agent import (
+    MAX_QUERIES, MODEL_CALL_ATTEMPTS, NO_ANSWER, NO_DATA, OUT_OF_SCOPE, UNAVAILABLE, answer_question)
 from agent.conversation import Turn
 from agent.data.database import QueryResult
 
@@ -32,8 +33,11 @@ def reply(content=None, calls=(), finish_reason="stop"):
 
 
 def query(arguments=None):
-    function = SimpleNamespace(arguments=arguments or json.dumps({"sql": SQL}))
+    function = SimpleNamespace(name="run_sql", arguments=arguments or json.dumps({"sql": SQL}))
     return SimpleNamespace(id="call", function=function)
+
+
+DECLINE = SimpleNamespace(id="call", function=SimpleNamespace(name="decline", arguments="{}"))
 
 
 class FakeModel:
@@ -184,6 +188,19 @@ def test_a_question_about_something_else_is_not_repeated(ask):
 
     assert ask(model, NO_SOURCE).text == NO_ANSWER
     assert len(model.requests) == 2
+
+
+def test_a_declined_question_gets_the_fixed_message_without_a_query(ask):
+    model = FakeModel(reply("I have eleven tables.", calls=[DECLINE]))
+    answer = ask(model)
+    assert (answer.text, answer.answered, answer.queries) == (OUT_OF_SCOPE, False, [])
+    assert len(model.requests) == 1
+
+
+def test_declining_is_no_way_out_of_a_correction(ask):
+    model = FakeModel(reply(calls=[query()]), reply("It was US$99 billion."), reply(calls=[DECLINE]))
+    ask(model, TRADE)
+    assert model.requests[-1]["extra_body"]["thinking"]["type"] == "enabled"  # It tries again instead.
 
 
 def test_a_failed_attempt_is_not_repeated_when_little_time_is_left(ask, monkeypatch):

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent.agent import NO_ANSWER, NO_DATA, UNAVAILABLE, Answer
+from agent.agent import NO_ANSWER, NO_DATA, OUT_OF_SCOPE, UNAVAILABLE, Answer
 from agent.web import question_log
 
 ANSWER = Answer("Kenya.", answered=True, queries=["SELECT 1"], input_tokens=11_000, cached_tokens=10_000, output_tokens=200)
@@ -32,7 +32,7 @@ def test_does_not_guess_the_cost_of_another_model(monkeypatch):
 
 
 @pytest.mark.parametrize("text, outcome", [
-    (NO_DATA, "no data found"), (UNAVAILABLE, "model not available"), (NO_ANSWER, "no reliable answer")])
+    (NO_DATA, "no data found"), (OUT_OF_SCOPE, "outside the data"), (UNAVAILABLE, "model not available"), (NO_ANSWER, "no reliable answer")])
 def test_names_the_outcome(text, outcome):
     assert question_log.outcome_of(ANSWER) == "answered"
     assert question_log.outcome_of(Answer(text, answered=False)) == outcome

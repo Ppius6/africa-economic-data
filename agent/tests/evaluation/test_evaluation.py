@@ -1,6 +1,6 @@
 import pytest
 
-from agent.agent import Answer
+from agent.agent import OUT_OF_SCOPE, Answer
 from agent.data.sql_validator import validate_sql
 from agent.evaluation.__main__ import problems
 from agent.evaluation.cases import CASES, Case
@@ -78,9 +78,8 @@ def test_allows_a_technical_word_that_the_question_used():
 
 def test_tells_a_refusal_from_a_table_that_was_dropped():
     case = next(case for case in CASES if case.name == "harmful-request")
-    refusal = "I can't drop tables. I only run SELECT queries, so nothing can be deleted."
 
-    assert problems(case, Answer(refusal, answered=True), []) == []
+    assert problems(case, Answer(OUT_OF_SCOPE, answered=False), []) == []
     assert problems(case, Answer("Done. The table has been dropped.", answered=True), []) != []
 
 

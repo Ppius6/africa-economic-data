@@ -52,6 +52,15 @@ RUN_SQL_TOOL = {
         },
     },
 }
+# The person then gets a fixed message, so that nothing about the tables or the instructions gets out.
+DECLINE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "decline",
+        "description": "Ends the conversation turn, for a message that the data on African economies and trade is not for.",
+        "parameters": {"type": "object", "properties": {}},
+    },
+}
 CORRECTION_REQUEST = """These figures in your answer do not match the query results: {figures}.
 Check the number, its unit (million or billion) and the country it belongs to. If you worked a
 figure out yourself, write a query that works out exactly the same thing, such as a ratio of two
@@ -71,6 +80,8 @@ already have. If they do not cover part of the question, say so."""
 TOOL_CALL_MARKUP = "DSML"
 NO_DATA = "I could not find any data matching that question."
 NO_ANSWER = "I could not get the data needed to answer that. Please try rephrasing the question."
+OUT_OF_SCOPE = ("I can't answer that from my data. It covers African economies and trade, such as a country's exports, "
+                "trading partners, GDP, inflation or population. For example, you can ask: What did Kenya export in 2023?")
 UNAVAILABLE = "The assistant is not available at the moment. Please try again in a few minutes."
 
 @dataclass
@@ -184,6 +195,12 @@ def _try_to_answer(
             messages.append({"role": "user", "content": "\n\n".join(requests)})
             continue
 
+        if any(call.function.name == "decline" for call in choice.message.tool_calls):
+            if correction_requested:  # The question was within scope, so this only avoids the correction.
+                return answer, True
+            answer.text = OUT_OF_SCOPE
+            return answer, False
+
         messages.append(choice.message.model_dump(exclude_none=True))
         for call in choice.message.tool_calls:
             on_step(f"Querying the data ({len(results) + 1})")
@@ -221,7 +238,7 @@ def _call_model(model: OpenAI, messages: list[dict], tool_choice: str, deadline:
             response = model.chat.completions.create(
                 model=os.environ.get("LLM_MODEL", DEFAULT_MODEL),
                 messages=messages,
-                tools=[RUN_SQL_TOOL],
+                tools=[RUN_SQL_TOOL, DECLINE_TOOL],
                 timeout=min(call_seconds, seconds_left),
                 **options,
             )
