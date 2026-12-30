@@ -1,4 +1,4 @@
-import { AfricaIcon, MoonIcon } from "./icons";
+import { AfricaIcon, MoonIcon, PlusIcon } from "./icons";
 
 interface HeaderProps {
   hasConversation: boolean;
@@ -12,9 +12,21 @@ export function Header({ hasConversation, onNewChat }: HeaderProps) {
         <AfricaIcon />
         Africa in Figures
       </button>
-      <div className="pill">
-        {hasConversation && <button id="new-chat" type="button" onClick={onNewChat}>New chat</button>}
-        <button id="theme" type="button" aria-label="Switch between light and dark" onClick={switchTheme}>
+      <div id="actions">
+        {hasConversation && (
+          <button id="new-chat" className="pill" type="button" onClick={onNewChat}>
+            <PlusIcon />
+            New chat
+          </button>
+        )}
+        <button
+          id="theme"
+          className="pill"
+          type="button"
+          aria-label="Switch between light and dark"
+          title="Switch between light and dark"
+          onClick={switchTheme}
+        >
           <MoonIcon />
         </button>
       </div>

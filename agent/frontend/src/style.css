@@ -69,7 +69,6 @@ header {
   display: flex;
   align-items: center;
   height: 44px;
-  padding: 0 4px;
   border: 1px solid var(--strong-border);
   border-radius: 999px;
   background: var(--surface);
@@ -77,9 +76,9 @@ header {
 }
 #brand { gap: 8px; padding: 0 16px 0 14px; font-size: 14px; font-weight: 600; }
 #brand svg { width: 24px; height: 24px; fill: var(--accent); stroke: none; }
-#new-chat, #theme { height: 36px; border-radius: 999px; font-size: 13px; }
-#new-chat { padding: 0 14px; }
-#theme { display: grid; place-items: center; width: 36px; }
+#actions { display: flex; gap: 8px; }
+#new-chat { gap: 6px; padding: 0 16px 0 12px; font-size: 14px; font-weight: 500; }
+#theme { justify-content: center; width: 44px; padding: 0; }
 #brand:hover, #new-chat:hover, #theme:hover { background: var(--muted-surface); }
 
 main { flex: 1; overflow-y: auto; padding-top: var(--header-height); }
@@ -346,6 +345,10 @@ footer a { color: inherit; text-underline-offset: 2px; }
   .answer { padding: 18px; }
   .question { max-width: 88%; }
   footer { padding: 10px 12px 14px; }
+}
+/* On the narrowest phones, only the logo of the brand fits beside the two buttons. */
+@media (max-width: 360px) {
+  #brand { gap: 0; padding: 0 9px; font-size: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .progress::before { animation: none; }
