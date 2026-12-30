@@ -79,6 +79,13 @@ header {
 #actions { display: flex; gap: 8px; }
 #new-chat { gap: 6px; padding: 0 16px 0 12px; font-size: 14px; font-weight: 500; }
 #theme { justify-content: center; width: 44px; padding: 0; }
+#theme svg:last-child { display: none; }
+:root[data-theme="dark"] #theme svg:first-child { display: none; }
+:root[data-theme="dark"] #theme svg:last-child { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme=""] #theme svg:first-child { display: none; }
+  :root[data-theme=""] #theme svg:last-child { display: block; }
+}
 #brand:hover, #new-chat:hover, #theme:hover { background: var(--muted-surface); }
 
 main { flex: 1; overflow-y: auto; padding-top: var(--header-height); }
@@ -349,6 +356,15 @@ footer a { color: inherit; text-underline-offset: 2px; }
 /* On the narrowest phones, only the logo of the brand fits beside the two buttons. */
 @media (max-width: 360px) {
   #brand { gap: 0; padding: 0 9px; font-size: 0; }
+}
+/* The icons move a little under the pointer. A touch screen has no pointer, and would keep them moved. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  button svg { transition: transform 200ms ease-out; }
+  #brand:hover svg { transform: scale(1.12); }
+  #new-chat:hover svg { transform: rotate(90deg); }
+  #theme:hover svg:first-child { transform: rotate(-18deg); }
+  #theme:hover svg:last-child { transform: rotate(45deg); }
+  #send:hover:enabled svg { transform: translateY(-2px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .progress::before { animation: none; }

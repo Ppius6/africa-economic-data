@@ -1,4 +1,4 @@
-import { AfricaIcon, MoonIcon, PlusIcon } from "./icons";
+import { AfricaIcon, MoonIcon, PlusIcon, SunIcon } from "./icons";
 
 interface HeaderProps {
   hasConversation: boolean;
@@ -27,7 +27,9 @@ export function Header({ hasConversation, onNewChat }: HeaderProps) {
           title="Switch between light and dark"
           onClick={switchTheme}
         >
+          {/* The styles show the one for the theme that a click switches to. */}
           <MoonIcon />
+          <SunIcon />
         </button>
       </div>
     </header>
