@@ -1,7 +1,7 @@
 x-dagster: &dagster
   build: .
   image: world-economic-data-app
-  restart: on-failure
+  restart: unless-stopped
   env_file: .env
   environment:
     DAGSTER_HOME: /opt/dagster/home
@@ -21,6 +21,7 @@ x-dagster: &dagster
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB} 
       POSTGRES_USER: ${POSTGRES_USER}
@@ -38,6 +39,7 @@ services:
 
   clickhouse:
     image: clickhouse/clickhouse-server:26.9
+    restart: unless-stopped
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
@@ -81,7 +83,7 @@ services:
     build:
       context: .
       dockerfile: agent/Dockerfile
-    restart: on-failure
+    restart: unless-stopped
     environment:
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: "8123"
@@ -108,7 +110,7 @@ services:
     image: cloudflare/cloudflared:2026.12.2
     profiles: [online]
     command: tunnel --no-autoupdate run
-    restart: on-failure
+    restart: unless-stopped
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     networks: [online]  # This keeps it off the network of the databases and Dagster.
