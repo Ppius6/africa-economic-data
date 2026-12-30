@@ -20,7 +20,7 @@ The architecture uses PostgreSQL for the raw, staging and core layers and ClickH
 
 ## Architecture
 
-![Project Architecture](architecture.png)
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how the pipeline and the chat agent work.
 
 ## Documentation
 
