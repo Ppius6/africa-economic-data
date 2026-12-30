@@ -57,9 +57,7 @@ export function Composer({ text, placeholder, isWorking, onChange, onSend, onSto
       <p>
         Data: <Link to="https://data.worldbank.org">World Bank</Link>{" "}
         (<Link to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Link>) and{" "}
-        <Link to="https://comtradeplus.un.org">UN Comtrade</Link>. Independent project, not endorsed by either. AI
-        writes the answers, so check important figures. Questions are sent to DeepSeek and kept here for 90 days to find
-        mistakes, so please leave out personal information.
+        <Link to="https://comtradeplus.un.org">UN Comtrade</Link>. This is an independent project that is not endorsed by either. Questions are processed and kept here for 90 days to improve accuracy. Please do not include any personal information.
       </p>
     </footer>
   );
