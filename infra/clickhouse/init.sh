@@ -154,4 +154,23 @@ CREATE TABLE IF NOT EXISTS pg_bridge.int_comtrade_product_flows
 )
 ENGINE = PostgreSQL('${DB_HOST}:${DB_PORT}', '${DB_NAME}', 'int_comtrade_product_flows', '${DB_USER}', '${DB_PASSWORD}', 'core')
 "
+
+clickhouse-client --query "
+CREATE TABLE IF NOT EXISTS pg_bridge.stg_visa_openness
+(
+    country_code String,
+    report_year Int32,
+    visa_free_percent Float64,
+    visa_on_arrival_percent Float64,
+    visa_required_percent Float64,
+    visa_free_countries Nullable(Int32),
+    visa_on_arrival_countries Nullable(Int32),
+    visa_required_countries Nullable(Int32),
+    openness_score Float64,
+    openness_rank Int32,
+    ingested_at DateTime64(6)
+)
+ENGINE = PostgreSQL('${DB_HOST}:${DB_PORT}', '${DB_NAME}', 'stg_visa_openness', '${DB_USER}', '${DB_PASSWORD}', 'staging')
+"
+
 echo "ClickHouse init complete."

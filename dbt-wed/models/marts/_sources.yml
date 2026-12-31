@@ -28,3 +28,5 @@ sources:
         description: Bridge to Postgres staging.stg_comtrade_hs, one row per HS code at every level (TOTAL, chapters, headings, subheadings).
       - name: int_comtrade_product_flows
         description: Bridge to Postgres core.int_comtrade_product_flows, both ends' reported figures per year x exporter x importer x HS chapter.
+      - name: stg_visa_openness
+        description: Bridge to Postgres staging.stg_visa_openness, one row per country and yearly Africa Visa Openness report.

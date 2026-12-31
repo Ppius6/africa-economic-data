@@ -603,3 +603,73 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [country_code, year]
+
+  - name: fct_visa_openness
+    description: >
+      One row per African country and year, from the yearly Africa Visa Openness Index of the African
+      Development Bank: how freely citizens of other African countries can enter this country. It covers
+      entry by Africans only, and says nothing about visas for this country's own citizens abroad.
+    config:
+      contract:
+        enforced: true
+      meta:
+        dagster:
+          group: visa_openness
+    columns:
+      - name: country_code
+        data_type: String
+        description: ISO3 code of the country being visited.
+        tests:
+          - not_null
+      - name: country_name
+        data_type: String
+        description: The country's current name.
+        tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "!= ''"
+      - name: region_name
+        data_type: String
+        description: World Bank region.
+      - name: subregion_name
+        data_type: String
+        description: UN subregion of Africa, such as Eastern Africa.
+        tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "!= ''"
+      - name: year
+        data_type: Int32
+        description: Year of the report, from 2016. The rules it describes are usually from the middle of that year.
+        tests:
+          - not_null
+      - name: openness_score
+        data_type: Float64
+        description: >
+          The index score, from 0 (closed) to 1 (open). Visa-free entry counts fully, a visa on arrival
+          counts 80% and a visa before travel counts nothing.
+      - name: openness_rank
+        data_type: Int32
+        description: Rank in that year's report, where 1 is the most open. Countries with the same score share a rank.
+      - name: visa_free_percent
+        data_type: Float64
+        description: Percentage of other African nationalities that need no visa. Use the percentages to compare years.
+      - name: visa_on_arrival_percent
+        data_type: Float64
+        description: Percentage of other African nationalities that get a visa on arrival.
+      - name: visa_required_percent
+        data_type: Float64
+        description: Percentage of other African nationalities that need a visa before they travel.
+      - name: visa_free_countries
+        data_type: Nullable(Int32)
+        description: Number of other African nationalities that need no visa, out of 53 (54 in 2017). NULL for 2016.
+      - name: visa_on_arrival_countries
+        data_type: Nullable(Int32)
+        description: Number of other African nationalities that get a visa on arrival. NULL for 2016.
+      - name: visa_required_countries
+        data_type: Nullable(Int32)
+        description: Number of other African nationalities that need a visa before they travel. NULL for 2016.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_code, year]
