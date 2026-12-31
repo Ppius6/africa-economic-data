@@ -26,3 +26,5 @@ docs/
 
 # Copies of the visa openness reports
 ingestion/visa_openness/files/
+# Cloudflare upload cache
+.wrangler/

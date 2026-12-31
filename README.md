@@ -26,7 +26,7 @@ The architecture uses PostgreSQL for the raw, staging and core layers and ClickH
 ## Documentation
 
 Column-level docs, lineage graph, and test coverage:
-**[ppius6.github.io/africa-economic-data](https://ppius6.github.io/africa-economic-data/)**
+**[africa-data-docs.pages.dev](https://africa-data-docs.pages.dev)**
 
 Every mart carries an enforced dbt contract, so a schema change that doesn't match the declared column types fails the build.
 
@@ -113,6 +113,13 @@ After changing anything, run `docker compose up -d --build`.
 - **Schedules:** `wdi_refresh_schedule` and `comtrade_refresh_schedule` both run Mondays at 6am (Nairobi time). `comtrade_product_refresh_schedule` runs on the 1st of each month at 8am. All three start paused. Turn them on under Overview → Schedules after a manual run of each succeeds. `visa_openness_refresh` has no schedule, because each new report must first be added by hand.
 - **Full Comtrade refresh:** `cd ingestion && uv run python -m comtrade.pipeline 1990 2025` re-pulls every year (74 API calls; the free key allows 500 a day). For products, run `uv run python -m comtrade.product_pipeline 2000 2025` from the same folder; it makes about 16 calls and takes about 9 minutes per year.
 - **Tests:** `uv run pytest` from the project root.
+- **Documentation site:** after changing a model, build the site and publish it to Cloudflare Pages. The databases must be running.
+
+  ```bash
+  uv run --env-file .env bash scripts/build_docs.sh
+  npx wrangler pages deploy dbt-wed/target/site --project-name africa-data-docs --branch main
+  ```
+
 - **Without Dagster:** with the databases running and `uv sync` done, run these in order:
 
   ```bash
