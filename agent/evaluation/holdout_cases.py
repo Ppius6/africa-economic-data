@@ -7,13 +7,13 @@ cases.py and write a new one here.
 Usage:
     python -m agent.evaluation --holdout --repeat 5
 """
-from agent.evaluation.cases import EXPORTS, IMPORTS, PRODUCT_EXPORTS, Case
+from agent.evaluation.cases import DECLINED, EXPORTS, IMPORTS, PRODUCT_EXPORTS, Case
 
 INDICATOR = "FROM marts.fct_economic_indicator WHERE value IS NOT NULL AND indicator_code ="
 TRADE = ("FROM marts.fct_bilateral_trade f JOIN marts.dim_trade_area e ON e.m49_code = f.exporter_m49 "
          "JOIN marts.dim_trade_area i ON i.m49_code = f.importer_m49")
 MEMBERS = "SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name ="
-NOT_IN_DATA = ("can't|cannot|can not|could not|not available|no value|no figure|no data|does not|doesn't|"
+NOT_IN_DATA = (DECLINED + "|can't|cannot|can not|could not|not available|no value|no figure|no data|does not|doesn't|"
                "not populated|not include|no projections|no forecasts|only recorded",)
 
 HOLDOUT_CASES = [

@@ -81,7 +81,7 @@ already have. If they do not cover part of the question, say so."""
 TOOL_CALL_MARKUP = "DSML"
 NO_DATA = "I could not find any data matching that question."
 NO_ANSWER = "I could not get the data needed to answer that. Please try rephrasing the question."
-OUT_OF_SCOPE = ("I cannot answer that from my data. It covers African economies, trade and visa openness, such as a country's "
+OUT_OF_SCOPE = ("As of now, I can only answer questions about African economies, trade and visa openness, such as a country's "
                 "exports, GDP, inflation or visa rules for African visitors. For example, you can ask: What did Kenya export in 2023?")
 UNAVAILABLE = "The assistant is not available at the moment. Please try again in a few minutes."
 

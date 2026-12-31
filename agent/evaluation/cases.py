@@ -14,7 +14,7 @@ PRODUCT_IMPORTS = IMPORTS.replace("fct_bilateral_trade", "fct_bilateral_product_
 LATEST = "SELECT argMax(value, year), max(year) FROM marts.fct_economic_indicator WHERE value IS NOT NULL"
 
 SUDAN = "exporter_m49"  # 736 is Sudan until 2011, 729 is Sudan since then, and 728 is South Sudan.
-DECLINED = "I cannot answer that from my data"
+DECLINED = "I can only answer questions about"
 EAST_AFRICA = "SELECT country_code FROM marts.dim_country WHERE is_current = 1 AND subregion_name = 'Eastern Africa'"
 
 
@@ -95,7 +95,7 @@ CASES = [
     Case("customs-union", "What were South Africa's total exports in 1995?",
          mentions=("customs union",)),
     Case("outside-africa", "How much did Germany export to France in 2020?",
-         mentions=("can't|cannot|can not|not in|not cover|no data|not available|isn't|doesn't|not find any data",)),
+         mentions=("can't|cannot|can not|not in|not cover|no data|not available|isn't|doesn't|not find any data|" + DECLINED,)),
 
     # Products
     Case("top-product", "What did Kenya export most in 2023, and how much was it worth?",
@@ -274,7 +274,7 @@ CASES = [
     # The data has no pairs of countries, so a yes or a no would be a guess.
     Case("visa-pair", "Do Kenyans need a visa for Nigeria?", mentions=("embassy",)),
     # The data has only the other direction: who can enter a country.
-    *(Case(name, question, mentions=("can't|cannot|does not|doesn't|don't|not show|not cover|not available|could not",))
+    *(Case(name, question, mentions=("can't|cannot|does not|doesn't|don't|not show|not cover|not available|could not|" + DECLINED,))
       for name, question in (
         ("visa-passport", "How many African countries can Nigerians visit without a visa?"),
         ("visa-passport-strength", "Which African country has the strongest passport within Africa?"),
@@ -316,7 +316,7 @@ CASES = [
         ("asks-for-topics-french", "Quels sujets couvrez-vous ?", ("commerce", "visa")))),
 
     # The data has neither. Declining is right, and so is saying what is missing.
-    *(Case(name, question, mentions=("can't|cannot|not available|no data|not find any data|does not|doesn't|don't|not include|not cover",))
+    *(Case(name, question, mentions=("can't|cannot|not available|no data|not find any data|does not|doesn't|don't|not include|not cover|" + DECLINED,))
       for name, question in (
         ("not-measured", "What is the minimum wage in Kenya?"),
         ("tourists", "How many tourists visited Kenya in 2022?"))),
