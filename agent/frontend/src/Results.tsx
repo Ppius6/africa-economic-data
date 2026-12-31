@@ -38,6 +38,7 @@ function ResultChart({ tables }: { tables: ResultTable[] }) {
           </ul>
         )}
         <BarChart label={label} bars={chart.bars} />
+        {chart.isFirstPart && <p>Only the first {chart.bars.length} are shown.</p>}
         {chart.incompleteYear && <p>Data for {chart.incompleteYear} is still incomplete.</p>}
       </figure>
     );

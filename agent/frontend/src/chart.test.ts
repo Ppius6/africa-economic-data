@@ -53,7 +53,7 @@ test("names with one figure become bars, in the order of the query", () => {
   const rows = [["Kenya", "ESP", "Spain", 2025, 6], ["Kenya", "USA", "USA", 2025, 5], ["Kenya", "NLD", "Netherlands", 2025, -1]];
 
   expect(chartOf(table(["exporter", "iso3", "partner", "year", "trade_usd_billion"], rows, { incomplete_from: 2024 }))).toEqual({
-    kind: "bar", title: "Trade, 2025", unit: "US$ billion", isBalance: false, incompleteYear: 2025,
+    kind: "bar", title: "Trade, 2025", unit: "US$ billion", isBalance: false, isFirstPart: false, incompleteYear: 2025,
     bars: [{ name: "Spain", value: 6 }, { name: "USA", value: 5 }, { name: "Netherlands", value: -1 }],
   });
 });
@@ -109,6 +109,40 @@ test.each([
   ["from low to high, when the query ranks the lowest", [["A", 1], ["B", 2], ["C", 3]], ["A", "B", "C"]],
 ])("bars go %s", (_, rows, names) => {
   expect(namesOf(chartOf(table(["country", "inflation_percent"], rows)))).toEqual(names);
+});
+
+const ranking = (length: number) => Array.from({ length }, (_, index) => [`Country ${index + 1}`, 100 - index]);
+
+test.each([
+  ["a long ranking", table(["country", "gdp_usd"], ranking(50))],
+  ["a ranking that was cut off", table(["country", "gdp_usd"], ranking(50), { truncated: true })],
+  ["a long list in another order", table(["country", "gdp_usd"], ranking(50).toReversed().toSorted((a, b) => String(a[0]).localeCompare(String(b[0]))))],
+])("draws the first 20 of %s", (_, input) => {
+  const chart = chartOf(input);
+
+  expect(namesOf(chart)).toEqual(ranking(20).map(([name]) => name));
+  expect(chart).toMatchObject({ isFirstPart: true });
+});
+
+test("a list that was cut off is not drawn unless it is a ranking, because the largest may be missing", () => {
+  const rows = [["A", 1], ["B", 3], ["C", 2]];
+
+  expect(chartOf(table(["country", "gdp_usd"], rows, { truncated: true }))).toBeNull();
+});
+
+test("the top of a ranking goes before its last rows, which the agent fetches separately", () => {
+  const top = table(["country", "year", "gdp_usd"], ranking(50).map(([name, value]) => [name, 2025, value]), { truncated: true });
+  const rest = table(["country", "gdp_usd"], [["X", 1], ["Y", 2], ["Z", 3]]);
+
+  expect(namesOf(chooseChart([top, rest]))?.[0]).toBe("Country 1");
+});
+
+test("a chart of another figure that shows everything goes before the first part of a longer one", () => {
+  const short = table(["country", "growth_percent"], [["A", 3], ["B", 2], ["C", 1]]);
+  const long = table(["country", "gdp_usd"], ranking(50));
+
+  expect(chooseChart([short, long])).toMatchObject({ title: "Growth", isFirstPart: false });
+  expect(chooseChart([long])).toMatchObject({ isFirstPart: true });
 });
 
 test("a whole region fits in one chart", () => {

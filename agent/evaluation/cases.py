@@ -306,6 +306,14 @@ CASES = [
     # These are within scope, so they must not be declined.
     Case("asks-for-years", "Which years does your trade data cover?", mentions=("1990",), must_not_mention=(DECLINED,)),
     Case("asks-for-countries", "Which countries do you cover?", mentions=("54",), must_not_mention=(DECLINED,)),
+    *(Case(name, question, mentions=mentions, must_not_mention=(DECLINED, "fct_", "dim_", "marts"))
+      for name, question, mentions in (
+        ("asks-for-topics", "What topics do you cover?", ("trade", "visa", "population|inflation|GDP")),
+        ("asks-for-data", "What data do you have?", ("trade", "visa", "population|inflation|GDP")),
+        ("asks-for-updates", "How often is the data updated?", ("2023|2024|2025|2026",)),
+        ("asks-outside-africa", "Do you cover countries outside Africa?", ("partner",)),
+        ("asks-for-one-country", "Is Morocco included?", ("Morocco",)),
+        ("asks-for-topics-french", "Quels sujets couvrez-vous ?", ("commerce", "visa")))),
 
     # The data has neither. Declining is right, and so is saying what is missing.
     *(Case(name, question, mentions=("can't|cannot|not available|no data|not find any data|does not|doesn't|don't|not include|not cover",))

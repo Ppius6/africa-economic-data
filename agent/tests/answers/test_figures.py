@@ -149,3 +149,22 @@ def test_a_comma_in_english_only_separates_thousands():
 
 def one_value(column, value):
     return QueryResult(status="ok", columns=[column], rows=[[value]], source_tables=["marts.fct_country_year"])
+
+
+@pytest.mark.parametrize(("answer", "table", "is_supported"), [
+    ("A visa on arrival counts 80%, and visa-free entry counts fully.", "marts.fct_visa_openness", True),
+    ("A visa on arrival counts 0.8.", "marts.fct_visa_openness", True),
+    ("Un visa à l'arrivée compte pour 80 %.", "marts.fct_visa_openness", True),
+    ("A visa on arrival counts 70%.", "marts.fct_visa_openness", False),
+    ("Kenya lets 80% in without a visa. Others get a visa on arrival.", "marts.fct_visa_openness", False),
+    ("On arrival, 80% of the goods were taxed.", "marts.fct_bilateral_trade", False),
+])
+def test_accepts_the_weight_of_a_visa_on_arrival_only_where_it_is_meant(answer, table, is_supported):
+    found = QueryResult(status="ok", columns=["openness_score"], rows=[[0.962]], source_tables=[table])
+
+    assert (unsupported_figures(answer, [found], "") == []) == is_supported
+
+
+def test_accepts_the_number_of_other_african_countries():
+    assert unsupported_figures("It covers the 53 other African nationalities.", [one_value("percent", 96.2)], "") == []
+    assert unsupported_figures("It lets 53% in.", [one_value("percent", 96.2)], "") == ["53%"]

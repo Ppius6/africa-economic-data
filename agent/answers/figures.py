@@ -45,6 +45,9 @@ SCALES = (1, 1e3, 1e6, 1e9, 1e12)
 LARGEST_PLAIN_COUNT = 31
 # The instructions and descriptions give this number to the model.
 AFRICAN_COUNTRIES = 54
+# A visa on arrival counts this much in the visa openness score. The table's description says so.
+ARRIVAL_WEIGHT = {("80", PERCENT), ("0.8", None)}
+ARRIVAL = re.compile(r"arriv|llegada|chegada", re.IGNORECASE)
 
 COUNTRY_COLUMN = re.compile(r"country|area|exporter|importer|partner|buyer|customer|supplier|seller", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -69,8 +72,10 @@ class Value:
 def unsupported_figures(answer: str, results: Iterable[QueryResult], question: str) -> list[str]:
     """Returns the figures in the answer that match no query result, as they are written."""
     values = _values(results)
+    has_visa_scores = any(table.endswith("fct_visa_openness") for result in results for table in result.source_tables)
     return [figure[0].strip() for figure in _figures(answer, question)
-            if not any(_matches(figure, value) for value in values)]
+            if not any(_matches(figure, value) for value in values)
+            and not (has_visa_scores and _is_arrival_weight(figure))]
 
 
 def misattributed_figures(answer: str, results: Iterable[QueryResult], question: str) -> list[str]:
@@ -169,12 +174,23 @@ def _numbers(cell) -> list[float]:
         return []
 
 
+def _is_arrival_weight(figure: re.Match) -> bool:
+    is_weight = any((number, _unit_of(figure)) in ARRIVAL_WEIGHT for number in _readings(figure))
+    return is_weight and ARRIVAL.search(_sentence_with(figure)) is not None
+
+
+def _sentence_with(figure: re.Match) -> str:
+    before = SENTENCE_END.split(figure.string[:figure.start()])[-1]
+    after = SENTENCE_END.split(figure.string[figure.start():])[0]
+    return before + after
+
+
 def _is_year_or_count(match: re.Match) -> bool:
     number = match["number"]
     if match["currency"] or match["unit"] or not number.isdigit():
         return False
     count = int(number)
-    return count <= LARGEST_PLAIN_COUNT or count == AFRICAN_COUNTRIES or 1900 <= count <= 2100
+    return count <= LARGEST_PLAIN_COUNT or count in (AFRICAN_COUNTRIES, AFRICAN_COUNTRIES - 1) or 1900 <= count <= 2100
 
 
 def _unit_of(figure: re.Match) -> str | float | None:

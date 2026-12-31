@@ -57,7 +57,8 @@ DECLINE_TOOL = {
     "type": "function",
     "function": {
         "name": "decline",
-        "description": "Ends the conversation turn, for a message that the data on African economies, trade and visa openness is not for.",
+        "description": "Ends the conversation turn, for a message that the data on African economies, trade and visa openness is not for. "
+                       "Not for questions about which countries, years, topics or sources the data covers, or how recent it is.",
         "parameters": {"type": "object", "properties": {}},
     },
 }

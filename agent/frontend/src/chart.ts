@@ -10,7 +10,7 @@ export interface Series {
 
 export type Chart =
   | { kind: "line"; title: string; unit: string; series: Series[]; incompleteFrom: number | null }
-  | { kind: "bar"; title: string; unit: string; bars: { name: string; value: number }[]; isBalance: boolean; incompleteYear: number | null };
+  | { kind: "bar"; title: string; unit: string; bars: { name: string; value: number }[]; isBalance: boolean; isFirstPart: boolean; incompleteYear: number | null };
 
 const CHANGE = /(^|_)(change|growth|increase|decrease|decline|gain|loss|improvement)(_|$)/i;
 const MAX_SERIES = 4; // More lines than this are hard to tell apart.
@@ -24,17 +24,19 @@ const MAX_BARS = 20; // The largest region, Eastern Africa, has 18 countries.
  */
 export function chooseChart(tables: ResultTable[]): Chart | null {
   const longestFirst = tables.toReversed().toSorted((a, b) => b.rows.length - a.rows.length);
-  for (const table of longestFirst) {
-    const chart = chartOf(table);
-    if (chart) return chart;
-  }
-  return null;
+  const charts = longestFirst.map(chartOf).filter((chart) => chart !== null);
+  const longest = charts[0] ?? null;
+  if (longest?.kind !== "bar" || !longest.isFirstPart) return longest;
+  // A long list may only be a step on the way to another figure. But a short result with the same
+  // figure is the end of the same ranking, which the agent fetches separately.
+  return charts.find((chart) => !(chart.kind === "bar" && chart.isFirstPart) && figureOf(chart) !== figureOf(longest)) ?? longest;
+}
+
+function figureOf({ title }: Chart): string {
+  return title.replace(/, \d{4}$/, "");
 }
 
 export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTable): Chart | null {
-  // A chart of only some of the rows could mislead.
-  if (truncated) return null;
-
   const valuesOf = (index: number) => rows.map((row) => row[index]);
   const indexes = columns.map((_, index) => index);
   const year = columns.findIndex(isYear);
@@ -49,6 +51,7 @@ export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTab
   const { label, unit } = describeColumn(columns[figures[0]]);
 
   if (years.length >= MIN_YEARS && years.every(isNumber)) {
+    if (truncated) return null; // The lines would stop too early.
     const toSeries = (seriesName: string, figure: number, itsRows: Cell[][]): Series => ({
       name: seriesName,
       points: itsRows
@@ -78,16 +81,19 @@ export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTab
   const bars = rows
     .filter((row) => isNumber(row[shown]))
     .map((row) => ({ name: String(row[name]), value: row[shown] as number }));
+  if (bars.length < MIN_BARS) return null;
   // Without this, bars in the order of another column would look like a wrong ranking. An order from
   // low to high stays, because it answers a question about the lowest.
-  if (!isSorted(bars.map((bar) => bar.value))) bars.sort((a, b) => b.value - a.value);
-  if (bars.length < MIN_BARS || bars.length > MAX_BARS) return null;
+  if (!isSorted(bars.map((bar) => bar.value))) {
+    if (truncated) return null; // The largest may be among the rows that were cut off.
+    bars.sort((a, b) => b.value - a.value);
+  }
   const onlyYear = isNumber(years[0]) ? years[0] : null;
   const isIncomplete = onlyYear !== null && incomplete_from !== null && onlyYear >= incomplete_from;
   const column = describeColumn(columns[shown]);
   return {
-    kind: "bar", title: onlyYear ? `${column.label}, ${onlyYear}` : column.label, unit: column.unit!, bars,
-    isBalance: balance !== undefined, incompleteYear: isIncomplete ? onlyYear : null,
+    kind: "bar", title: onlyYear ? `${column.label}, ${onlyYear}` : column.label, unit: column.unit!, bars: bars.slice(0, MAX_BARS),
+    isBalance: balance !== undefined, isFirstPart: truncated || bars.length > MAX_BARS, incompleteYear: isIncomplete ? onlyYear : null,
   };
 }
 
