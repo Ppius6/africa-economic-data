@@ -20,7 +20,7 @@ The architecture uses PostgreSQL for the raw, staging and core layers and ClickH
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for how the pipeline and the chat agent work.
+![Architecture: public data flows through PostgreSQL into ClickHouse, and the chat agent answers questions from it, with code checking what the AI model writes](architecture.png)
 
 ## Documentation
 
@@ -55,7 +55,7 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 ## Key design decisions
 
 - **Raw is untouched.** API responses land as JSONB in the `raw` schema. Each load replaces the previous copy, so history is kept in `core`, not here.
-- **Ingestion is idempotent.** Each run deletes and reinserts per indicator, so re-runs never leave duplicate or stale rows.
+- **Ingestion is idempotent.** Each run replaces whole slices in a single transaction: one indicator at a time for WDI, covering every year since 1990, and one year and reporting side at a time for Comtrade, covering the last five complete years. Re-runs never leave duplicates. If the API fails or returns incomplete data, the existing rows stay in place and the run reports what it skipped.
 - **History is kept.**
   - `dim_country` is an SCD2 dimension. A seed backfills the World Bank's income-classification history (1987 onward), and a dbt snapshot tracks changes from its first run. `dim_country` unions the two.
   - Indicator values are snapshotted too, so when the World Bank revises a figure, the old and new values both stay on record. The fact table reads only the current row.
@@ -64,8 +64,8 @@ Every mart carries an enforced dbt contract, so a schema change that doesn't mat
 ### Comtrade
 
 - **Both ends of each flow are kept.** A country's exports to a partner and the partner's imports from it are reported separately, and they rarely agree. `fct_bilateral_trade` stores both as `exporter_reported_usd` and `importer_reported_usd`. Imports are usually valued including freight and insurance (CIF), exports at the border (FOB).
-- **One figure is preferred: the importer's.** `trade_value_usd` holds the importer's figure where it exists and the exporter's otherwise, and `trade_value_source` says which was used. In `fct_bilateral_product_trade` the choice is made once per country pair and year, not per chapter. The two ends sometimes file the same goods under different chapters, so choosing per chapter would count them twice.
-- **Countries that don't report are still covered.** Each year is pulled twice: the 54 countries' own reports, and every country's reports about them. Partners' figures cover countries that don't report, such as Libya or Somalia.
+- **The importer's figures are preferred.** `trade_value_usd` holds the importer's figure where it exists and the exporter's otherwise, and `trade_value_source` says which was used. In `fct_bilateral_product_trade` the choice is made once per country pair and year, not per chapter. The two ends sometimes file the same goods under different chapters, so choosing per chapter would count them twice.
+- **Countries that do not report are still covered.** Each year is pulled twice: the 54 countries' own reports, and every country's reports about them. Partners' figures cover countries that don't report, such as Libya or Somalia.
 - **Countries are matched on M49 codes, which change over time.** Ethiopia (230, later 231) and Sudan (736, later 729) each have two codes, and the Southern African Customs Union (711) reported for South Africa, Botswana, Lesotho, Namibia and Eswatini until 1999.
 - **Summing through `bridge_area_country` double-counts.** It maps the customs union to all five members, so a sum joined through it counts the union's trade once per member. Use it to filter or label, not to total.
 - **Scheduled runs refresh only recent years.** A run without arguments re-pulls the last five complete years, about 12 API calls. Each run replaces one year at a time, and keeps the existing rows if the API returns much less than before. For a full refresh, run it by hand with a year range (see below).
@@ -162,3 +162,7 @@ To take the page offline, run `docker compose stop tunnel`. The next `docker com
 
 - **Africa Visa Openness Index**, which needs semi-manual extraction from PDF reports.
 - **African transport network** (roads, air routes), modeled as an edge-list fact table.
+
+## License
+
+The code is available under the [MIT License](LICENSE). The data is not covered by it: World Bank data is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and UN Comtrade data has its own terms of use.
