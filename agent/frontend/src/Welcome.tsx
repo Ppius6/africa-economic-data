@@ -27,6 +27,13 @@ const EXAMPLES = [
       "How much has Ethiopia's population grown since 2000?",
     ],
   },
+  {
+    topic: "Visas",
+    questions: [
+      "Which African countries are the most open to African visitors?",
+      "How has Kenya's visa openness changed since 2016?",
+    ],
+  },
 ];
 
 /** What a visitor sees before the first question. */
