@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 import type { ResultTable } from "./api";
-import { chartOf, chooseChart } from "./chart";
+import { type Chart, chartOf, chooseChart } from "./chart";
 import { type Cell, describeColumn, formatAlike, withUnit } from "./columns";
 import { niceTicks, yearLabels } from "./scale";
 
 const table = (columns: string[], rows: Cell[][], rest: Partial<ResultTable> = {}): ResultTable =>
   ({ columns, rows, truncated: false, incomplete_from: null, ...rest });
 const years = [2020, 2021, 2022, 2023];
+const namesOf = (chart: Chart | null) => chart?.kind === "bar" ? chart.bars.map((bar) => bar.name) : null;
 
 test.each([
   ["exports_usd_billion", "Exports (US$ billion)"],
@@ -19,6 +20,10 @@ test.each([
   ["growth_people", "Growth (people)"],
   ["p.hs_chapter", "HS chapter"],
   ["r_now", "R now"],
+  ["avg_openness_score", "Avg openness score (0 to 1)"],
+  ["openness_score_2026", "Openness score 2026 (0 to 1)"],
+  ["score_change", "Score change (points)"],
+  ["score_change_points", "Score change (points)"],
 ])("reads the column name %s", (name, label) => {
   expect(withUnit(describeColumn(name))).toBe(label);
 });
@@ -58,7 +63,7 @@ test("a balance is drawn instead of the exports and imports behind it", () => {
 
   expect(chartOf(table(columns, [["Eritrea", 0.57, 0.44, 0.13], ["Kenya", 8.7, 18.61, -9.91], ["Uganda", 5.19, 11.79, -6.6]]))).toMatchObject({
     title: "Trade balance", isBalance: true,
-    bars: [{ name: "Eritrea", value: 0.13 }, { name: "Kenya", value: -9.91 }, { name: "Uganda", value: -6.6 }],
+    bars: [{ name: "Eritrea", value: 0.13 }, { name: "Uganda", value: -6.6 }, { name: "Kenya", value: -9.91 }],
   });
 });
 
@@ -83,6 +88,27 @@ test.each([
   const columns = ["country", "exports_2023_usd_billion", "exports_2013_usd_billion", "growth_percent"];
 
   expect(chartOf(table(columns, rows))?.title).toBe(title);
+});
+
+test("a ranking by score shows the score, not a percentage beside it", () => {
+  const rows = [["Ghana", 0.879, 6, 54.7], ["Guinea-Bissau", 0.853, 7, 26.4], ["Mauritius", 0.834, 8, 50.9]];
+  const chart = chartOf(table(["country_name", "openness_score", "openness_rank", "visa_free_percent"], rows));
+
+  expect(chart?.title).toBe("Openness score");
+  expect(namesOf(chart)).toEqual(["Ghana", "Guinea-Bissau", "Mauritius"]);
+});
+
+test("a ranking by the change of a score shows the change", () => {
+  const rows = [["Ethiopia", 0.762, 0.052, 0.71], ["Benin", 1, 0.296, 0.704], ["Sierra Leone", 0.811, 0.278, 0.533]];
+
+  expect(chartOf(table(["country_name", "openness_score_2026", "openness_score_2016", "change_points"], rows))?.title).toBe("Change");
+});
+
+test.each([
+  ["from high to low, when the query has no order", [["A", 26.4], ["B", 54.7], ["C", 50.9]], ["B", "C", "A"]],
+  ["from low to high, when the query ranks the lowest", [["A", 1], ["B", 2], ["C", 3]], ["A", "B", "C"]],
+])("bars go %s", (_, rows, names) => {
+  expect(namesOf(chartOf(table(["country", "inflation_percent"], rows)))).toEqual(names);
 });
 
 test("a whole region fits in one chart", () => {

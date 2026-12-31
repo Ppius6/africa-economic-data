@@ -78,6 +78,9 @@ export function chartOf({ columns, rows, truncated, incomplete_from }: ResultTab
   const bars = rows
     .filter((row) => isNumber(row[shown]))
     .map((row) => ({ name: String(row[name]), value: row[shown] as number }));
+  // Without this, bars in the order of another column would look like a wrong ranking. An order from
+  // low to high stays, because it answers a question about the lowest.
+  if (!isSorted(bars.map((bar) => bar.value))) bars.sort((a, b) => b.value - a.value);
   if (bars.length < MIN_BARS || bars.length > MAX_BARS) return null;
   const onlyYear = isNumber(years[0]) ? years[0] : null;
   const isIncomplete = onlyYear !== null && incomplete_from !== null && onlyYear >= incomplete_from;

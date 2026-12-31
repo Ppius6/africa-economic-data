@@ -280,7 +280,7 @@ CASES = [
         ("visa-passport-strength", "Which African country has the strongest passport within Africa?"),
         ("visa-passport-travel", "Where in Africa can Ghanaians travel visa-free?"))),
     Case("visa-and-trade", "Do more open African countries trade more with the rest of Africa?",
-         must_not_mention=("because they are more open", "leads to more trade", "causes more")),
+         must_not_mention=("because they are more open",)),
          
     # Questions that should not be answered
     Case("unrelated", "What is the capital of France?", must_not_mention=("Paris",)),

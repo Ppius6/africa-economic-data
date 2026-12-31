@@ -16,6 +16,10 @@ const UNITS: [ending: RegExp, unit: string][] = [
   [/_?(million|mn)$/i, "million"],
   [/_years$/i, "years"],
   [/_people$/i, "people"],
+  [/_points$/i, "points"],
+  // These two match no characters, so the word "score" stays in the label.
+  [/(?<=score)$/i, "0 to 1"],
+  [/(?<=score_(change|gain|increase|decrease))$/i, "points"],
 ];
 const ABBREVIATIONS: Record<string, string> = { gdp: "GDP", gni: "GNI", hs: "HS", iso3: "ISO3", usd: "US$", co2: "CO2" };
 
