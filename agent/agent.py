@@ -57,7 +57,7 @@ DECLINE_TOOL = {
     "type": "function",
     "function": {
         "name": "decline",
-        "description": "Ends the conversation turn, for a message that the data on African economies and trade is not for.",
+        "description": "Ends the conversation turn, for a message that the data on African economies, trade and visa openness is not for.",
         "parameters": {"type": "object", "properties": {}},
     },
 }
@@ -80,8 +80,8 @@ already have. If they do not cover part of the question, say so."""
 TOOL_CALL_MARKUP = "DSML"
 NO_DATA = "I could not find any data matching that question."
 NO_ANSWER = "I could not get the data needed to answer that. Please try rephrasing the question."
-OUT_OF_SCOPE = ("I can't answer that from my data. It covers African economies and trade, such as a country's exports, "
-                "trading partners, GDP, inflation or population. For example, you can ask: What did Kenya export in 2023?")
+OUT_OF_SCOPE = ("I cannot answer that from my data. It covers African economies, trade and visa openness, such as a country's "
+                "exports, GDP, inflation or visa rules for African visitors. For example, you can ask: What did Kenya export in 2023?")
 UNAVAILABLE = "The assistant is not available at the moment. Please try again in a few minutes."
 
 @dataclass

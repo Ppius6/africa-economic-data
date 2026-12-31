@@ -56,8 +56,9 @@ export function Composer({ text, placeholder, isWorking, onChange, onSend, onSto
       </div>
       <p>
         Data: <Link to="https://data.worldbank.org">World Bank</Link>{" "}
-        (<Link to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Link>) and{" "}
-        <Link to="https://comtradeplus.un.org">UN Comtrade</Link>. This is an independent project that is not endorsed by either. Questions are processed and kept here for 90 days to improve accuracy. Please do not include any personal information.
+        (<Link to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Link>),{" "}
+        <Link to="https://comtradeplus.un.org">UN Comtrade</Link> and the{" "}
+        <Link to="https://www.visaopenness.org">Africa Visa Openness Index</Link>. This is an independent project that is not endorsed by any of them. Questions are processed and kept here for 90 days to improve accuracy. Please do not include any personal information.
       </p>
     </footer>
   );

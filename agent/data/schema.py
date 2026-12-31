@@ -19,7 +19,7 @@ COLUMNS_WITH_LISTED_VALUES = {
     "dim_trade_area": ["area_type"],
 }
 FACT_TABLES = ["fct_bilateral_product_trade", "fct_bilateral_trade", "fct_country_partner_trade", "fct_country_year",
-               "fct_economic_indicator", "fct_subregion_trade"]
+               "fct_economic_indicator", "fct_subregion_trade", "fct_visa_openness"]
 
 # dbt builds a table under a temporary name that contains __dbt_ before swapping it in.
 TABLES_SQL = """

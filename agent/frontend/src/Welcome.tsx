@@ -34,7 +34,7 @@ export function Welcome({ onAsk }: { onAsk: (question: string) => void }) {
   return (
     <section id="welcome">
       <h1>What do you want to know about Africa's economies?</h1>
-      <p>Ask in your own words. Every figure comes from World Bank and UN trade data.</p>
+      <p>Ask in your own words. Every figure comes from the World Bank, UN trade data or the Africa Visa Openness Index.</p>
       <div id="starters">
         {EXAMPLES.map(({ topic, questions }) => (
           <div key={topic}>
