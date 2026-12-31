@@ -148,3 +148,24 @@ sources:
           meta:
             dagster:
               asset_key: ["comtrade_hs_raw"]
+      - name: visa_openness_raw
+        description: >
+          Country scores from the yearly Africa Visa Openness reports, read from their PDF files and
+          landed as JSONB. Replaced per report_year.
+        columns:
+          - name: report_year
+            description: Year of the report. The first one is from 2016.
+            tests:
+              - not_null
+          - name: country_code
+            description: ISO3 country code, matched from the name in the report.
+            tests:
+              - not_null
+          - name: raw_record
+            description: The country's line in the report, with the values as printed. All parsing happens downstream in dbt.
+          - name: ingested_at
+            description: Timestamp of the ingestion run that landed this row.
+        config:
+          meta:
+            dagster:
+              asset_key: ["visa_openness_raw"]

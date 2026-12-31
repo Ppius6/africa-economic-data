@@ -290,3 +290,59 @@ models:
               - partner_m49
               - flow_code
               - hs_chapter
+  - name: stg_visa_openness
+    description: >
+      One row per country and yearly report of the Africa Visa Openness Index: how freely citizens of
+      other African countries can enter. Percentages can be compared across all years.
+    config:
+      meta:
+        dagster:
+          group: visa_openness
+    columns:
+      - name: country_code
+        description: ISO3 code of the country being visited.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_countries')
+                field: country_code
+      - name: report_year
+        description: Year of the report. The rules it describes are usually from the middle of that year.
+        tests:
+          - not_null
+      - name: visa_free_percent
+        description: Share of African nationalities that need no visa.
+      - name: visa_on_arrival_percent
+        description: Share of African nationalities that get a visa on arrival.
+      - name: visa_required_percent
+        description: Share of African nationalities that need a visa before they travel.
+      - name: visa_free_countries
+        description: Number of African nationalities that need no visa. NULL for 2016, which has only percentages.
+      - name: visa_on_arrival_countries
+        description: Number of African nationalities that get a visa on arrival. NULL for 2016.
+      - name: visa_required_countries
+        description: Number of African nationalities that need a visa before they travel. NULL for 2016.
+      - name: openness_score
+        description: The index score, from 0 (closed) to 1 (open). Visa-free entry counts fully and a visa on arrival counts 80%.
+        tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between 0 and 1"
+      - name: openness_rank
+        description: Rank in that year's report. Countries with the same score share a rank.
+        tests:
+          - not_null
+      - name: ingested_at
+        description: Timestamp of the ingestion run that landed this row's underlying raw data.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - country_code
+              - report_year
+      # The score follows from the percentages. The 2016 report rounds them, so it may differ by 0.01.
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "abs(openness_score - (visa_free_percent + 0.8 * visa_on_arrival_percent) / 100) <= 0.01"
